@@ -1,0 +1,697 @@
+extends Node3D
+## Seamless Open-World Village Builder: ಸಿದ್ದನಹಳ್ಳಿ (Siddanahalli) & ಪುರವರ (Puravara)
+## Uses real-world OSM road coordinates (ODbL) & Open-Meteo elevation (675–701 m ASL) from world_layout.json.
+
+var world_env: WorldEnvironment
+var sun_light: DirectionalLight3D
+var sky_mat: ProceduralSkyMaterial
+var ambience_day: AudioStreamPlayer
+var ambience_night: AudioStreamPlayer
+var player: CharacterBody3D
+var hud: CanvasLayer
+var birds: Array[Node3D] = []
+var world_layout: Dictionary = {}
+var base_elev_min := 675.0
+var elev_pts: Array = []
+var elev_nlat := 9
+var elev_nlon := 11
+var elev_lat_min := 13.683
+var elev_lat_max := 13.694
+var elev_lon_min := 77.293
+var elev_lon_max := 77.310
+var origin_lat := 13.6889
+var origin_lon := 77.3016
+var m_per_lat := 110640.0
+var m_per_lon := 108156.0
+var celebration_banner_node: Node3D = null
+var puravara_triggered := false
+
+# Cached assets
+var scene_cache: Dictionary = {}
+
+func _load_glb(path: String) -> PackedScene:
+	if not scene_cache.has(path):
+		scene_cache[path] = load(path)
+	return scene_cache[path] as PackedScene
+
+func _ready() -> void:
+	_load_world_layout()
+	_setup_atmosphere()
+	_setup_terrain_and_roads()
+	_build_siddanahalli()
+	_build_puravara()
+	_build_sports_ground()
+	_build_village_tank()
+	_build_power_line()
+	_populate_fields_and_vegetation()
+	_spawn_vehicles_and_birds()
+	_spawn_player_and_npcs()
+	_setup_hud_and_audio()
+	apply_time_of_day(int(SaveManager.settings.get("time_of_day", 0)))
+	_enable_foliage_alpha_double_sided(self)
+
+func _enable_foliage_alpha_double_sided(node: Node) -> void:
+	if node is MeshInstance3D and node.mesh:
+		for si in range(node.mesh.get_surface_count()):
+			var mt: Material = node.get_active_material(si)
+			if mt is BaseMaterial3D:
+				var nm: String = mt.resource_name.to_lower()
+				if "leaf" in nm or "frond" in nm or "grass" in nm:
+					mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mt.alpha_scissor_threshold = 0.35
+					mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for ch in node.get_children():
+		_enable_foliage_alpha_double_sided(ch)
+
+func _load_world_layout() -> void:
+	var f := FileAccess.open("res://documentation/world_layout.json", FileAccess.READ)
+	if f:
+		var parsed = JSON.parse_string(f.get_as_text())
+		if typeof(parsed) == TYPE_DICTIONARY:
+			world_layout = parsed
+			origin_lat = float(world_layout.get("origin_lat", origin_lat))
+			origin_lon = float(world_layout.get("origin_lon", origin_lon))
+			m_per_lat = float(world_layout.get("m_per_lat", m_per_lat))
+			m_per_lon = float(world_layout.get("m_per_lon", m_per_lon))
+			var eg: Dictionary = world_layout.get("elevation_grid", {})
+			elev_pts = eg.get("elevation_m", [])
+			elev_nlat = int(eg.get("n_lat", 9))
+			elev_nlon = int(eg.get("n_lon", 11))
+			elev_lat_min = float(eg.get("lat_min", elev_lat_min))
+			elev_lat_max = float(eg.get("lat_max", elev_lat_max))
+			elev_lon_min = float(eg.get("lon_min", elev_lon_min))
+			elev_lon_max = float(eg.get("lon_max", elev_lon_max))
+			if elev_pts.size() > 0:
+				base_elev_min = float(elev_pts[0])
+				for v in elev_pts:
+					if float(v) < base_elev_min: base_elev_min = float(v)
+		f.close()
+
+func road_center_z(x: float) -> float:
+	# Smooth curve aligned to real OSM ROAD 318745821 (Siddanahalli -324,11 -> Puravara +328,-34)
+	var t := clampf((x + 380.0) / 760.0, 0.0, 1.0)
+	return lerpf(16.0, -34.0, t) + sin(t * PI * 1.4) * 5.0
+
+func get_height(x: float, z: float) -> float:
+	# Real-world gentle rolling plateau elevation (attenuated near flat road & village squares for clean building seating!)
+	var raw_h := 0.0
+	if elev_pts.size() == elev_nlat * elev_nlon:
+		var lat := origin_lat - z / m_per_lat
+		var lon := origin_lon + x / m_per_lon
+		var u := clampf((lon - elev_lon_min) / (elev_lon_max - elev_lon_min), 0.0, 1.0) * (elev_nlon - 1)
+		var v := clampf((lat - elev_lat_min) / (elev_lat_max - elev_lat_min), 0.0, 1.0) * (elev_nlat - 1)
+		var j0 := mini(int(u), elev_nlon - 2)
+		var i0 := mini(int(v), elev_nlat - 2)
+		var fu := u - j0; var fv := v - i0
+		var h00 := float(elev_pts[i0 * elev_nlon + j0])
+		var h10 := float(elev_pts[i0 * elev_nlon + j0 + 1])
+		var h01 := float(elev_pts[(i0 + 1) * elev_nlon + j0])
+		var h11 := float(elev_pts[(i0 + 1) * elev_nlon + j0 + 1])
+		raw_h = ((h00 * (1.0 - fu) + h10 * fu) * (1.0 - fv) + (h01 * (1.0 - fu) + h11 * fu) * fv - base_elev_min) * 0.22
+	# Flatten road corridor, village cores, and sports ground smoothly
+	var d_road := absf(z - road_center_z(x))
+	var road_flat := smoothstep(4.5, 22.0, d_road)
+	var d_pur_road := absf(x - 332.0)
+	var pur_flat := smoothstep(5.0, 22.0, d_pur_road)
+	var d_spg := Vector2(x, z - 42.0).length()
+	var spg_flat := smoothstep(32.0, 52.0, d_spg)
+	var d_sid := Vector2(x + 320.0, z - 12.0).length()
+	var sid_flat := smoothstep(48.0, 88.0, d_sid)
+	var d_pur := Vector2(x - 332.0, z - 10.0).length()
+	var pur_core_flat := smoothstep(52.0, 92.0, d_pur)
+	# Subtle tank depression south-west of Siddanahalli
+	var d_tank := Vector2(x + 280.0, z - 125.0).length()
+	var tank_dip := -1.8 * (1.0 - smoothstep(14.0, 32.0, d_tank))
+	# Distant scenic Madhugiri rocky hills framing the horizon!
+	var rim := smoothstep(320.0, 560.0, maxf(absf(x) * 0.85, absf(z) * 1.45))
+	var hills := rim * (14.0 + 10.0 * sin(x * 0.015) * cos(z * 0.019) + 6.0 * sin((x + z) * 0.025))
+	return raw_h * road_flat * pur_flat * spg_flat * sid_flat * pur_core_flat + tank_dip + hills
+
+func _setup_atmosphere() -> void:
+	world_env = WorldEnvironment.new()
+	var e := Environment.new()
+	var sky := Sky.new()
+	sky_mat = ProceduralSkyMaterial.new()
+	sky.sky_material = sky_mat
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 1.05
+	e.ssao_enabled = true
+	e.ssao_radius = 1.2
+	e.ssao_intensity = 1.35
+	e.glow_enabled = true
+	e.glow_intensity = 0.25
+	e.glow_bloom = 0.08
+	e.fog_enabled = true
+	e.fog_density = 0.0014
+	e.fog_aerial_perspective = 0.65
+	e.volumetric_fog_enabled = false # keep fast & clean on RTX 2050 4GB VRAM!
+	world_env.environment = e
+	add_child(world_env)
+
+	sun_light = DirectionalLight3D.new()
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_max_distance = 140.0
+	sun_light.directional_shadow_blend_splits = true
+	sun_light.light_angular_distance = 0.85
+	add_child(sun_light)
+
+func apply_time_of_day(tod: int) -> void:
+	var e := world_env.environment
+	match tod:
+		0: # Morning (crisp golden Karnataka morning ~8 AM)
+			sun_light.rotation_degrees = Vector3(-28, 52, 0)
+			sun_light.light_color = Color(1.0, 0.90, 0.74)
+			sun_light.light_energy = 2.5
+			sky_mat.sky_top_color = Color(0.24, 0.48, 0.78)
+			sky_mat.sky_horizon_color = Color(0.95, 0.80, 0.60)
+			sky_mat.ground_horizon_color = Color(0.84, 0.68, 0.50)
+			e.ambient_light_energy = 0.55
+			e.fog_light_color = Color(0.90, 0.80, 0.66)
+			e.fog_density = 0.0016
+		1: # Noon (bright Deccan midday sun)
+			sun_light.rotation_degrees = Vector3(-68, 22, 0)
+			sun_light.light_color = Color(1.0, 0.97, 0.92)
+			sun_light.light_energy = 2.85
+			sky_mat.sky_top_color = Color(0.18, 0.44, 0.82)
+			sky_mat.sky_horizon_color = Color(0.76, 0.84, 0.94)
+			sky_mat.ground_horizon_color = Color(0.72, 0.62, 0.48)
+			e.ambient_light_energy = 0.62
+			e.fog_light_color = Color(0.80, 0.84, 0.90)
+			e.fog_density = 0.0011
+		2: # Evening / Golden Sunset (dramatic amber Tumakuru sunset!)
+			sun_light.rotation_degrees = Vector3(-13, -64, 0)
+			sun_light.light_color = Color(1.0, 0.60, 0.30)
+			sun_light.light_energy = 2.2
+			sky_mat.sky_top_color = Color(0.18, 0.24, 0.48)
+			sky_mat.sky_horizon_color = Color(0.98, 0.52, 0.28)
+			sky_mat.ground_horizon_color = Color(0.76, 0.42, 0.26)
+			e.ambient_light_energy = 0.42
+			e.fog_light_color = Color(0.94, 0.58, 0.36)
+			e.fog_density = 0.0020
+		3: # Night (moonlit rural sky + warm village lamps)
+			sun_light.rotation_degrees = Vector3(-42, 130, 0)
+			sun_light.light_color = Color(0.45, 0.58, 0.86)
+			sun_light.light_energy = 0.42
+			sky_mat.sky_top_color = Color(0.02, 0.04, 0.10)
+			sky_mat.sky_horizon_color = Color(0.08, 0.11, 0.18)
+			sky_mat.ground_horizon_color = Color(0.05, 0.05, 0.06)
+			e.ambient_light_energy = 0.18
+			e.fog_light_color = Color(0.06, 0.08, 0.14)
+			e.fog_density = 0.0022
+	if ambience_day and ambience_night:
+		ambience_day.volume_db = -80.0 if tod == 3 else -12.0
+		ambience_night.volume_db = -10.0 if tod == 3 else -80.0
+	# WebGL 2.0 Compatibility renderer runs brighter without Forward+ exposure parity; dial exposure gently on Web only.
+	if OS.has_feature("web"):
+		e.tonemap_exposure = 0.92 if tod == 3 else 0.72
+		if tod != 3:
+			sun_light.light_energy *= 0.78
+			e.ambient_light_energy *= 0.75
+	else:
+		e.tonemap_exposure = 1.05
+
+func _setup_terrain_and_roads() -> void:
+	# Continuous 1280m x 880m Terrain Mesh with red laterite Tumakuru soil & real elevation!
+	var nx := 120
+	var nz := 88
+	var sx := 1280.0
+	var sz := 880.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(nz + 1):
+		var z := (float(iz) / nz - 0.5) * sz
+		for ix in range(nx + 1):
+			var x := (float(ix) / nx - 0.5) * sx
+			var y := get_height(x, z)
+			st.set_uv(Vector2(x * 0.08, z * 0.08))
+			st.add_vertex(Vector3(x, y, z))
+	for iz in range(nz):
+		for ix in range(nx):
+			var a := iz * (nx + 1) + ix
+			var b := a + 1
+			var c := a + (nx + 1)
+			var d := c + 1
+			st.add_index(a); st.add_index(b); st.add_index(c)
+			st.add_index(b); st.add_index(d); st.add_index(c)
+	st.generate_normals()
+	var t_mesh := st.commit()
+	var t_inst := MeshInstance3D.new()
+	t_inst.mesh = t_mesh
+	var tm := StandardMaterial3D.new()
+	tm.albedo_texture = load("res://assets/textures/env/red_soil_albedo.png")
+	tm.normal_enabled = true
+	tm.normal_texture = load("res://assets/textures/env/red_soil_normal.png")
+	tm.normal_scale = 0.24
+	tm.roughness_texture = load("res://assets/textures/env/red_soil_roughness.png")
+	tm.roughness = 0.94
+	t_inst.material_override = tm
+	add_child(t_inst)
+
+	# Static trimesh collision for terrain
+	var t_body := StaticBody3D.new()
+	var t_col := CollisionShape3D.new()
+	t_col.shape = t_mesh.create_trimesh_shape()
+	t_body.add_child(t_col)
+	add_child(t_body)
+
+	# Green agricultural field strips along both sides of the connecting road
+	_add_field_patch(Vector3(-120, 0, -48), Vector2(200, 74))
+	_add_field_patch(Vector3(-148, 0, 72), Vector2(160, 76))
+	_add_field_patch(Vector3(135, 0, -72), Vector2(190, 76))
+	_add_field_patch(Vector3(148, 0, 62), Vector2(170, 78))
+	_add_field_patch(Vector3(-232, 0, 48), Vector2(68, 46)) # Thimmanna's ragi plot!
+	_add_field_patch(Vector3(0, 0, -64), Vector2(140, 56))
+	_add_field_patch(Vector3(240, 0, 54), Vector2(110, 52))
+
+	# Continuous Rural Tar Connecting Road: Siddanahalli -> Puravara (real OSM alignment!)
+	var pts_main := PackedVector3Array()
+	for i in range(65):
+		var x := lerpf(-440.0, 460.0, float(i) / 64.0)
+		var z := road_center_z(x)
+		pts_main.append(Vector3(x, get_height(x, z) + 0.26, z))
+	_build_road_ribbon(pts_main, 7.2)
+
+	# Puravara North-South primary road (real OSM ROAD 98005579!)
+	var pts_ns := PackedVector3Array()
+	for i in range(36):
+		var z := lerpf(-220.0, 220.0, float(i) / 35.0)
+		var x := 332.0 + sin(z * 0.014) * 8.0
+		pts_ns.append(Vector3(x, get_height(x, z) + 0.28, z))
+	_build_road_ribbon(pts_ns, 7.2)
+
+	# Siddanahalli village side lane heading south past Aralikatte & tank
+	var pts_lane := PackedVector3Array()
+	for i in range(18):
+		var z := lerpf(10.0, 120.0, float(i) / 17.0)
+		var x := -290.0 + sin(z * 0.04) * 4.0
+		pts_lane.append(Vector3(x, get_height(x, z) + 0.24, z))
+	_build_road_ribbon(pts_lane, 4.6)
+
+	# Flat sandy-ochre compacted Sports Ground patch + crisp white chalk court lines!
+	var sg := MeshInstance3D.new()
+	var sgm := PlaneMesh.new(); sgm.size = Vector2(64, 42)
+	sg.mesh = sgm
+	sg.position = Vector3(0, get_height(0, 42) + 0.08, 42)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(1.08, 0.96, 0.80)
+	sm.albedo_texture = load("res://assets/textures/env/red_soil_albedo.png")
+	sm.uv1_scale = Vector3(9, 6, 1)
+	sm.roughness = 0.96
+	sg.material_override = sm
+	add_child(sg)
+	var chalk := StandardMaterial3D.new(); chalk.albedo_color = Color(0.95, 0.93, 0.88); chalk.roughness = 0.95
+	for line_spec in [[Vector3(0,0.11,25), Vector3(52,0.04,0.35)], [Vector3(0,0.11,59), Vector3(52,0.04,0.35)],
+					  [Vector3(-26,0.11,42), Vector3(0.35,0.04,34)], [Vector3(26,0.11,42), Vector3(0.35,0.04,34)],
+					  [Vector3(0,0.11,42), Vector3(0.30,0.04,34)]]:
+		var ln := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = line_spec[1]
+		ln.mesh = bx; ln.position = Vector3(line_spec[0].x, get_height(0, 42) + line_spec[0].y, line_spec[0].z)
+		ln.material_override = chalk; add_child(ln)
+
+func _add_field_patch(center: Vector3, sz: Vector2) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = sz
+	mi.mesh = pm
+	mi.position = Vector3(center.x, get_height(center.x, center.z) + 0.05, center.z)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/env/grass_ground_albedo.png")
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/textures/env/grass_ground_normal.png")
+	m.uv1_scale = Vector3(sz.x * 0.14, sz.y * 0.14, 1.0)
+	m.roughness = 0.92
+	mi.material_override = m
+	add_child(mi)
+
+func _build_road_ribbon(pts: PackedVector3Array, width: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := width * 0.5
+	var dist_acc := 0.0
+	for i in range(pts.size()):
+		var p := pts[i]
+		var fwd: Vector3
+		if i < pts.size() - 1: fwd = (pts[i + 1] - p).normalized()
+		else: fwd = (p - pts[i - 1]).normalized()
+		var side := Vector3(-fwd.z, 0, fwd.x).normalized()
+		if i > 0: dist_acc += pts[i].distance_to(pts[i - 1])
+		st.set_uv(Vector2(0.0, dist_acc * 0.12))
+		st.add_vertex(p - side * hw)
+		st.set_uv(Vector2(1.0, dist_acc * 0.12))
+		st.add_vertex(p + side * hw)
+	for i in range(pts.size() - 1):
+		var a := i * 2
+		st.add_index(a); st.add_index(a + 2); st.add_index(a + 1)
+		st.add_index(a + 1); st.add_index(a + 2); st.add_index(a + 3)
+	st.generate_normals()
+	var m := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/textures/env/rural_road_albedo.png")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/env/rural_road_normal.png")
+	mat.normal_scale = 0.45
+	mat.roughness_texture = load("res://assets/textures/env/rural_road_roughness.png")
+	mat.roughness = 0.88
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	add_child(mi)
+	# Solid trimesh collision on road surface so motorcycle & player ride ON the asphalt cleanly!
+	var rbody := StaticBody3D.new()
+	var rcol := CollisionShape3D.new()
+	rcol.shape = m.create_trimesh_shape()
+	rbody.add_child(rcol)
+	add_child(rbody)
+
+func _place_building(glb_path: String, x: float, z: float, yaw_deg: float, add_col := true, col_sz := Vector3(8, 5, 7)) -> Node3D:
+	var ps := _load_glb(glb_path)
+	if not ps: return null
+	var n := ps.instantiate() as Node3D
+	n.position = Vector3(x, get_height(x, z), z)
+	n.rotation_degrees.y = yaw_deg
+	add_child(n)
+	if add_col:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new(); bx.size = col_sz
+		cs.shape = bx; cs.position = Vector3(0, col_sz.y * 0.5, 0)
+		sb.add_child(cs)
+		n.add_child(sb)
+	return n
+
+func _build_village_arch(x: float, z: float, yaw_deg: float, text_kn: String) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(x, get_height(x, z), z)
+	root.rotation_degrees.y = yaw_deg
+	add_child(root)
+	var mat_p := StandardMaterial3D.new(); mat_p.albedo_color = Color(0.84, 0.78, 0.68); mat_p.roughness = 0.86
+	var mat_top := StandardMaterial3D.new(); mat_top.albedo_color = Color(0.56, 0.16, 0.18); mat_top.roughness = 0.78
+	for sx in [-4.5, 4.5]:
+		var pil := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.65, 5.4, 0.65)
+		pil.mesh = bm; pil.position = Vector3(sx, 2.7, 0); pil.material_override = mat_p
+		root.add_child(pil)
+	var beam := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(10.2, 1.35, 0.72)
+	beam.mesh = bb; beam.position = Vector3(0, 5.55, 0); beam.material_override = mat_top
+	root.add_child(beam)
+	# Crisp HarfBuzz Kannada signage on BOTH front and back!
+	for side_z in [-0.42, 0.42]:
+		var lbl := Label3D.new()
+		lbl.text = text_kn
+		lbl.font = I18n.font_bold
+		lbl.font_size = 76
+		lbl.pixel_size = 0.0082
+		lbl.position = Vector3(0, 5.58, side_z)
+		lbl.rotation_degrees.y = 0.0 if side_z > 0 else 180.0
+		lbl.modulate = Color(1.0, 0.92, 0.62)
+		lbl.outline_modulate = Color(0.18, 0.04, 0.04)
+		lbl.outline_size = 10
+		root.add_child(lbl)
+
+func _build_siddanahalli() -> void:
+	# Welcome arch facing east road entry to Siddanahalli
+	_build_village_arch(-242, road_center_z(-242), 90, "ಸಿದ್ದನಹಳ್ಳಿಗೆ ಸುಸ್ವಾಗತ")
+	# Traditional & RCC houses lining Siddanahalli street!
+	_place_building("res://assets/buildings/house_mangalore_cream.glb", -340, 2, 0)
+	_place_building("res://assets/buildings/house_mangalore_ochre.glb", -320, -4, 0)
+	_place_building("res://assets/buildings/house_rcc_blue.glb", -300, -4, -4)
+	_place_building("res://assets/buildings/shop_kirana.glb", -280, -4, 0, true, Vector3(6.8, 4.2, 5.4))
+	# Kannada Kirana Store Signboard rendered with native HarfBuzz shaping!
+	var shop_lbl := Label3D.new()
+	shop_lbl.text = "ಮಂಜಣ್ಣ ಕಿರಾಣಿ ಅಂಗಡಿ"
+	shop_lbl.font = I18n.font_bold; shop_lbl.font_size = 48; shop_lbl.pixel_size = 0.0068
+	shop_lbl.position = Vector3(-280, get_height(-280, -4) + 3.68, -1.60)
+	shop_lbl.modulate = Color(0.45, 0.06, 0.06)
+	add_child(shop_lbl)
+
+	_place_building("res://assets/buildings/house_mangalore_ochre.glb", -346, 30, 180)
+	_place_building("res://assets/buildings/house_rcc_cream.glb", -322, 32, 180)
+	_place_building("res://assets/buildings/village_temple_shrine.glb", -304, 34, 180, true, Vector3(6.4, 6.2, 7.6))
+	_place_building("res://assets/buildings/bus_stop_shelter.glb", -254, 1, 0, true, Vector3(4.6, 3.0, 2.4))
+	# Aralikatte sacred peepal platform
+	_place_building("res://assets/buildings/aralikatte_platform.glb", -265, 22, 0, true, Vector3(6.2, 1.1, 6.2))
+	_place_building("res://assets/environments/tree_peepal.glb", -265, 22, 18, false)
+	# Mission 2: Sports Kit Bag beside Aralikatte
+	var kit := _load_glb("res://assets/environments/sports_kit_bag.glb").instantiate() as Node3D
+	kit.position = Vector3(-261.2, get_height(-261.2, 20.5) + 0.02, 20.5)
+	kit.set_script(load("res://scripts/missions/interactable_item.gd"))
+	kit.flag_name = "picked_sports_kit"
+	kit.toast_key = "items.sports_kit_picked"
+	kit.label_key = "items.sports_kit"
+	kit.hide_after_use = true
+	add_child(kit)
+
+	var bs_lbl := Label3D.new()
+	bs_lbl.text = "ಸಿದ್ದನಹಳ್ಳಿ ಬಸ್ ನಿಲ್ದಾಣ"
+	bs_lbl.font = I18n.font_bold; bs_lbl.font_size = 44; bs_lbl.pixel_size = 0.0058
+	bs_lbl.position = Vector3(-254, get_height(-254, 1) + 2.94, 2.65)
+	bs_lbl.modulate = Color(1.0, 0.92, 0.45)
+	add_child(bs_lbl)
+
+func _build_puravara() -> void:
+	# Welcome arch entering Puravara along connecting road!
+	_build_village_arch(260, road_center_z(260), -90, "ಪುರವರಕ್ಕೆ ಸುಸ್ವಾಗತ")
+	# Real OSM Puravara junction village cluster (x ~ 305..365)
+	_place_building("res://assets/buildings/house_rcc_cream.glb", 295, -48, 0)
+	_place_building("res://assets/buildings/house_mangalore_cream.glb", 312, -52, 0)
+	_place_building("res://assets/buildings/house_mangalore_ochre.glb", 352, -46, -90)
+	_place_building("res://assets/buildings/shop_kirana.glb", 352, -24, -90, true, Vector3(6.8, 4.2, 5.4))
+	_place_building("res://assets/buildings/house_rcc_blue.glb", 356, 2, -90)
+	_place_building("res://assets/buildings/house_mangalore_cream.glb", 354, 26, -90)
+	_place_building("res://assets/buildings/village_temple_shrine.glb", 312, 18, 90, true, Vector3(6.4, 6.2, 7.6))
+	_place_building("res://assets/buildings/bus_stop_shelter.glb", 316, -8, 90, true, Vector3(4.6, 3.0, 2.4))
+	_place_building("res://assets/buildings/aralikatte_platform.glb", 308, -2, 0, true, Vector3(6.2, 1.1, 6.2))
+	_place_building("res://assets/environments/tree_peepal.glb", 308, -2, 42, false)
+
+	var bs_lbl := Label3D.new()
+	bs_lbl.text = "ಪುರವರ ಬಸ್ ನಿಲ್ದಾಣ"
+	bs_lbl.font = I18n.font_bold; bs_lbl.font_size = 44; bs_lbl.pixel_size = 0.0058
+	bs_lbl.position = Vector3(314.3, get_height(314.3, -8) + 2.94, -8)
+	bs_lbl.rotation_degrees.y = -90
+	bs_lbl.modulate = Color(1.0, 0.92, 0.45)
+	add_child(bs_lbl)
+
+func _build_sports_ground() -> void:
+	# Joint Siddanahalli-Puravara sports ground banner (revealed on Mission 5 interaction!)
+	celebration_banner_node = _load_glb("res://assets/environments/sports_stage_banner.glb").instantiate() as Node3D
+	celebration_banner_node.position = Vector3(0, get_height(0, 30), 30)
+	celebration_banner_node.visible = false
+	var blbl := Label3D.new()
+	blbl.text = "ಸಿದ್ದನಹಳ್ಳಿ – ಪುರವರ ಜಂಟಿ ಕ್ರೀಡಾಕೂಟ"
+	blbl.font = I18n.font_bold; blbl.font_size = 54; blbl.pixel_size = 0.0078
+	blbl.position = Vector3(0, 3.68, 0.14)
+	blbl.modulate = Color(1, 0.96, 0.85)
+	blbl.outline_size = 8; blbl.outline_modulate = Color(0.4, 0.05, 0.05)
+	celebration_banner_node.add_child(blbl)
+	add_child(celebration_banner_node)
+
+	# Interactable setup marker in center of sports ground
+	var marker := Node3D.new()
+	marker.position = Vector3(0, get_height(0, 38), 38)
+	marker.set_script(load("res://scripts/missions/interactable_item.gd"))
+	marker.flag_name = "banner_placed"
+	marker.toast_key = "items.stage_banner_done"
+	marker.label_key = "items.stage_banner"
+	marker.hide_after_use = false
+	marker.reveal_node = celebration_banner_node
+	add_child(marker)
+
+func _build_village_tank() -> void:
+	var water := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(56, 44)
+	water.mesh = pm
+	water.position = Vector3(-280, get_height(-280, 125) + 1.05, 125)
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.11, 0.25, 0.30, 0.88)
+	wm.roughness = 0.08
+	wm.metallic = 0.15
+	water.material_override = wm
+	add_child(water)
+
+func _build_power_line() -> void:
+	# Classic Karnataka concrete BESCOM poles & sagging overhead cables along connecting road!
+	var prev_top := Vector3.ZERO
+	var has_prev := false
+	for i in range(18):
+		var x := -350.0 + i * 42.0
+		var z := road_center_z(x) - 5.2
+		var p := _place_building("res://assets/environments/electric_pole.glb", x, z, 90, true, Vector3(0.4, 8.6, 0.4))
+		var top := Vector3(x, get_height(x, z) + 8.15, z)
+		if has_prev:
+			for off in [-0.72, 0.0, 0.72]:
+				_add_cable(prev_top + Vector3(0, 0, off), top + Vector3(0, 0, off))
+		prev_top = top
+		has_prev = true
+
+func _add_cable(a: Vector3, b: Vector3) -> void:
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for k in range(9):
+		var t := float(k) / 8.0
+		var p := a.lerp(b, t)
+		p.y -= sin(t * PI) * 0.65
+		im.surface_add_vertex(p)
+	im.surface_end()
+	var mi := MeshInstance3D.new(); mi.mesh = im
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.06, 0.06, 0.07); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = cm
+	add_child(mi)
+
+func _populate_fields_and_vegetation() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 572175 # Puravara PIN code!
+	var neem_ps := _load_glb("res://assets/environments/tree_neem.glb")
+	var coco_ps := _load_glb("res://assets/environments/tree_coconut.glb")
+	var rock_ps := _load_glb("res://assets/environments/granite_boulder.glb")
+	# Avenue Neem trees shading connecting road + lush Deccan canopy groves
+	for i in range(115):
+		var x := rng.randf_range(-440.0, 460.0)
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var z := road_center_z(x) + side * rng.randf_range(6.8, 72.0)
+		if absf(x) < 38.0 and z > 14.0 and z < 66.0: continue # keep sports ground open!
+		if Vector2(x + 280.0, z - 125.0).length() < 32.0: continue
+		var ps := coco_ps if (rng.randf() < 0.32) else neem_ps
+		var t := ps.instantiate() as Node3D
+		t.position = Vector3(x, get_height(x, z), z)
+		t.rotation_degrees.y = rng.randf_range(0, 360)
+		var sc := rng.randf_range(0.82, 1.32)
+		t.scale = Vector3(sc, sc, sc)
+		add_child(t)
+	# Iconic Madhugiri granite boulders around rocky outskirts
+	for i in range(28):
+		var x := rng.randf_range(-460.0, 470.0)
+		var z := (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(58.0, 210.0)
+		var r := rock_ps.instantiate() as Node3D
+		r.position = Vector3(x, get_height(x, z) - 0.15, z)
+		r.rotation_degrees.y = rng.randf_range(0, 360)
+		var sc := rng.randf_range(0.9, 3.2)
+		r.scale = Vector3(sc, sc * rng.randf_range(0.7, 1.3), sc)
+		add_child(r)
+
+	# MultiMesh grass tufts for crisp organic Deccan ground cover (single draw call — super fast!)
+	var g_ps := _load_glb("res://assets/environments/grass_tuft.glb")
+	if g_ps:
+		var tmp := g_ps.instantiate()
+		var src_mi: MeshInstance3D = _first_mesh_inst(tmp)
+		if src_mi:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = src_mi.mesh
+			mm.instance_count = 1600
+			for i in range(1600):
+				var gx := rng.randf_range(-420, 440)
+				var gz := road_center_z(gx) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(4.2, 72.0)
+				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.7))
+				mm.set_instance_transform(i, Transform3D(basis, Vector3(gx, get_height(gx, gz), gz)))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			var gm := src_mi.get_active_material(0)
+			if gm is BaseMaterial3D:
+				gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				gm.alpha_scissor_threshold = 0.4
+				gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mmi.material_override = gm
+			add_child(mmi)
+		tmp.queue_free()
+
+func _first_mesh_inst(n: Node) -> MeshInstance3D:
+	if n is MeshInstance3D: return n
+	for c in n.get_children():
+		var r := _first_mesh_inst(c)
+		if r: return r
+	return null
+
+func _spawn_vehicles_and_birds() -> void:
+	# Drivable 125cc Motorcycle parked right on top of the Siddanahalli road!
+	var bike := CharacterBody3D.new()
+	bike.set_script(load("res://scripts/vehicles/vehicle_controller.gd"))
+	bike.position = Vector3(-316, get_height(-316, 12) + 0.30, 12)
+	bike.rotation_degrees.y = -90
+	add_child(bike)
+
+	# Parked Karnataka Green-Yellow Auto-Rickshaw near Puravara junction
+	_place_building("res://assets/vehicles/auto_rickshaw.glb", 324, -18, 165, true, Vector3(1.4, 1.7, 2.4))
+	# Rural Red Tractor parked by Thimmanna's agricultural field
+	_place_building("res://assets/vehicles/tractor_rural.glb", -218, 38, 35, true, Vector3(2.1, 2.2, 3.2))
+
+	# Flying village birds circling sky
+	var bm := BoxMesh.new(); bm.size = Vector3(0.9, 0.06, 0.25)
+	var bmat := StandardMaterial3D.new(); bmat.albedo_color = Color(0.12, 0.11, 0.10)
+	for i in range(10):
+		var bird := MeshInstance3D.new(); bird.mesh = bm; bird.material_override = bmat
+		bird.set_meta("phase", i * 0.63)
+		bird.set_meta("rad", 45.0 + i * 16.0)
+		bird.set_meta("h", 24.0 + (i % 4) * 6.0)
+		bird.set_meta("cx", -180.0 if i < 5 else 240.0)
+		add_child(bird)
+		birds.append(bird)
+
+func _spawn_player_and_npcs() -> void:
+	# Player Rakesh (ರಾಕೇಶ್) — spawn right in Siddanahalli street facing the welcome arch & village!
+	player = CharacterBody3D.new()
+	player.name = "RakeshPlayer"
+	player.set_script(load("res://scripts/player/player_controller.gd"))
+	var spawn_x := -318.0
+	var spawn_z := 18.0
+	if SaveManager.has_save() and GameState.current_mission_idx > 0:
+		var sd := SaveManager.load_game()
+		spawn_x = float(sd.get("player_x", spawn_x))
+		spawn_z = float(sd.get("player_z", spawn_z))
+	player.position = Vector3(spawn_x, get_height(spawn_x, spawn_z) + 0.01, spawn_z)
+	player.cam_yaw = -PI * 0.5
+	add_child(player)
+
+	# Spawn all 5 photorealistic human Karnataka village NPCs!
+	var npc_defs := [
+		["shivanna", "res://assets/characters/npc_shivanna.glb", -310, 22, 0.0],
+		["manjanna", "res://assets/characters/npc_manjanna.glb", -280, -0.2, 0.0],
+		["thimmanna", "res://assets/characters/npc_thimmanna.glb", -232, 44, 3.8],
+		["karthik", "res://assets/characters/npc_karthik.glb", 315, -18, 2.5],
+		["kavya", "res://assets/characters/npc_kavya.glb", 346, 16, 2.2],
+	]
+	for d in npc_defs:
+		var npc := Node3D.new()
+		npc.set_script(load("res://scripts/npc/npc_controller.gd"))
+		npc.npc_id = d[0]
+		npc.model_path = d[1]
+		npc.position = Vector3(d[2], get_height(d[2], d[3]), d[3])
+		npc.wander_radius = d[4]
+		add_child(npc)
+
+func _setup_hud_and_audio() -> void:
+	hud = CanvasLayer.new()
+	hud.set_script(load("res://scripts/ui/hud_controller.gd"))
+	add_child(hud)
+	hud.bind_player(player)
+	hud.time_of_day_changed.connect(apply_time_of_day)
+
+	ambience_day = _mk_loop("res://assets/audio/ambience_day.wav", -12.0)
+	ambience_night = _mk_loop("res://assets/audio/ambience_night.wav", -80.0)
+
+func _mk_loop(path: String, vol: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	if ResourceLoader.exists(path):
+		var s := load(path) as AudioStreamWAV
+		if s:
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = int(s.get_length() * s.mix_rate)
+			p.stream = s
+	p.volume_db = vol
+	p.autoplay = true
+	add_child(p)
+	return p
+
+func _process(delta: float) -> void:
+	# Ambient flying birds
+	var t := Time.get_ticks_msec() * 0.00025
+	for b in birds:
+		var ph := float(b.get_meta("phase"))
+		var rad := float(b.get_meta("rad"))
+		var h := float(b.get_meta("h"))
+		var cx := float(b.get_meta("cx"))
+		b.position = Vector3(cx + cos(t + ph) * rad, h + sin(t * 2.5 + ph) * 2.2, sin(t + ph) * rad * 0.7)
+		b.rotation.y = -(t + ph)
+	# Auto-trigger Mission 3 arrival when player enters Puravara!
+	if not puravara_triggered and player and player.is_inside_tree() and player.global_position.x > 255.0 and GameState.current_mission_idx >= 2:
+		puravara_triggered = true
+		GameState.set_flag("reached_puravara", true)
+		GameState.toast_requested.emit("ಪುರವರಕ್ಕೆ ಸುಸ್ವಾಗತ! ಕಾರ್ತಿಕ್ ಮತ್ತು ಕಾವ್ಯ ಅವರನ್ನು ಭೇಟಿ ಮಾಡಿ.")

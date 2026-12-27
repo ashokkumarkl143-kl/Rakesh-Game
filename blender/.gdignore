@@ -1,0 +1,1 @@
+# Keep Godot from importing Blender source files (GLB exports live in assets/)

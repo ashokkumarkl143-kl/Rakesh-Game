@@ -1,0 +1,37 @@
+# Godot 4 generated caches & temporary files
+.godot/
+.nomedia
+*.tmp
+*.bak
+*.log
+*.import.tmp
+
+# Blender backup files (keep primary .blend sources)
+*.blend1
+*.blend2
+*.blend@
+
+# Local export outputs (uploaded via GitHub Releases & Pages workflow, except web_dist)
+builds/
+_release/
+export_templates/
+feature_profiles/
+script_templates/
+text_editor_themes/
+
+# Secrets & environment files
+.env
+.env.*
+*.pem
+*.key
+*token*
+*secret*
+*password*
+credentials.json
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+__pycache__/
+*.pyc

@@ -1,0 +1,8 @@
+# Binary asset attributes (stored directly in Git — max file is 30.5 MB, well under GitHub's 100 MB limit)
+*.blend binary
+*.glb binary
+*.wasm binary
+*.pck binary
+*.png binary
+*.wav binary
+*.ttf binary
