@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dixuq4xxiq645"
-path="res://.godot/imported/tree_neem_tree_bark_normal.png-e17a5a3caedcfae271f1ef7296cf3f82.ctex"
+uid="uid://drikpdrk7j4to"
+path="res://.godot/imported/city_apartment_3floor_granite_rock_albedo.png-3c25f368cf63867abcb56cc8a915abaa.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "1988d108037ffcd643ff04dea9a08155"
+"md5": "1ca80ecea1271593b52da48af754aa7c"
 }
 
 [deps]
 
-source_file="res://assets/environments/tree_neem_tree_bark_normal.png"
-dest_files=["res://.godot/imported/tree_neem_tree_bark_normal.png-e17a5a3caedcfae271f1ef7296cf3f82.ctex"]
+source_file="res://assets/buildings/city_apartment_3floor_granite_rock_albedo.png"
+dest_files=["res://.godot/imported/city_apartment_3floor_granite_rock_albedo.png-3c25f368cf63867abcb56cc8a915abaa.ctex"]
 
 [params]
 

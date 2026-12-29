@@ -3,7 +3,7 @@
 **Rakesh – Journey Through Our Village**  
 A realistic third-person 3D open-world adventure game in **100% Kannada**, inspired by the real villages of **Siddanahalli (ಸಿದ್ದನಹಳ್ಳಿ)** and **Puravara (ಪುರವರ)** in Madhugiri Taluk, Tumakuru District, Karnataka, India.
 
-> **Version:** `v0.4.0 – Inside-TV Video Playback & Lush Tree-Lined Roads`  
+> **Version:** `v0.5.0 – Raki Story Video, Puravara Mini-City & Slim Android UI`  
 > **Engine:** Godot 4.8-stable (Desktop: **Forward+ Vulkan** · Laptop & Android Browser: **Compatibility WebGL 2.0 + PWA**)  
 > **3D Pipeline:** Blender 5.3.1 (glTF 2.0 / PBR)
 
@@ -14,31 +14,34 @@ A realistic third-person 3D open-world adventure game in **100% Kannada**, inspi
 - **Play in Browser (Laptop, PC & Android Phones):** [https://ashokkumarkl143-kl.github.io/Rakesh-Game/](https://ashokkumarkl143-kl.github.io/Rakesh-Game/)  
   - **On Android Chrome:** Rotate phone to **Landscape** for best view — multi-touch Kannada controls (`Joystick`, camera drag look, `ಬಳಕೆ`/`ಇಳಿಯಿರಿ`, `ಜಿಗಿತ`/`ಬ್ರೇಕ್`, `ಓಟ`, `ನಕ್ಷೆ`, `ನಿಲ್ಲಿಸಿ`) activate automatically. Tap **⋮ → Add to Home screen** to launch it fullscreen like an app!
   - **On Laptop / Desktop:** Use `WASD` + mouse look (click screen once to capture cursor), or toggle on-screen touch controls inside Pause (`ESC`).
-- **Download Windows 64-bit / Web Package (`v0.4.0`):** [GitHub Releases (`v0.4.0`)](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.4.0)
+- **Download Windows 64-bit / Web Package (`v0.5.0`):** [GitHub Releases (`v0.5.0`)](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.5.0)
 
 ---
 
-## 📸 Screenshots (`v0.4.0`)
+## 📸 Screenshots (`v0.5.0`)
 
-| Lush Tree-Lined Siddanahalli Avenue | Lush Tree-Lined Puravara Entrance |
+| Expanded Puravara Mini-City Overview | Puravara Town Boulevard & Slim HUD |
 |---|---|
-| ![Siddanahalli Tree Avenue](documentation/screenshots/15_road_full_of_trees_avenue.png) | ![Puravara Tree Avenue](documentation/screenshots/16_puravara_arch_lush_trees.png) |
+| ![Puravara Mini-City Overview](documentation/screenshots/19_puravara_city_overview.png) | ![Puravara Town Boulevard](documentation/screenshots/20_puravara_city_street.png) |
 
-| Riding Motorcycle Through Shaded Canopy | Live Video Strictly Inside 3D TV Bezel |
+| New `ರಾಕಿ ಕಥೆ (Raki Story)` Inside 3D TV | Slim TV Menu & Compact Android Controls |
 |---|---|
-| ![Bike Ride Tree Avenue](documentation/screenshots/17_bike_ride_tree_avenue.png) | ![Inside 3D TV Screen](documentation/screenshots/18_rakesh_house_tv_inside.png) |
+| ![Raki Story Inside TV](documentation/screenshots/21_raki_story_inside_tv.png) | ![Slim TV Menu & Touch HUD](documentation/screenshots/22_tv_menu_slim_mobile.png) |
 
-| ರಾಕೇಶ್ ಮನೆ (Rakesh House) Exterior | Kannada Smart TV Menu (2 Videos) |
+| Lush Tree-Lined Siddanahalli Avenue | Riding Motorcycle Through Shaded Canopy |
 |---|---|
-| ![Rakesh House Exterior](documentation/screenshots/11_rakesh_house_exterior.png) | ![Kannada Smart TV Menu](documentation/screenshots/13_tv_menu_kannada.png) |
-
-| Bike Ride + 3-MP3 Song Popup Player | Android Phone Touch Controls HUD |
-|---|---|
-| ![Bike Ride MP3 Songs](documentation/screenshots/14_bike_ride_songs_popup.png) | ![Mobile Touch HUD](documentation/screenshots/10_mobile_touch_hud.png) |
+| ![Siddanahalli Tree Avenue](documentation/screenshots/15_road_full_of_trees_avenue.png) | ![Bike Ride Tree Avenue](documentation/screenshots/17_bike_ride_tree_avenue.png) |
 
 ---
 
-## ✨ What's New in `v0.4.0`
+## ✨ What's New in `v0.5.0`
+
+- **Replaced Horror Story with `ರಾಕಿ ಕಥೆ (Raki Story)`:** Deleted the old Horror Story video from both Desktop and Web/Android and added **`raki story.mp4`**, playing strictly inside the 3D 55" Smart TV screen inside **`ರಾಕೇಶ್ ಮನೆ`** (zero popup window on Desktop, Web & Android!).
+- **Expanded Puravara (`ಪುರವರ`) into a Bustling Mini-City:** Built 4 realistic multi-story Karnataka town buildings in Blender 5.3.1 (`city_shop_2floor.glb`, `city_apartment_3floor.glb`, `city_complex_4floor.glb`, `city_school_hall.glb`) and expanded Puravara to **35+ buildings** along terrain-hugging cross streets, with Kannada town signage (`ಪುರವರ ಬ್ಯಾಂಕ್`, `ಹೋಟೆಲ್ ಸಾಗರ್`, `ಮಾರುಕಟ್ಟೆ ಸಂಕೀರ್ಣ`, `ವಸ್ತ್ರಾಲಯ`, `ವೈದ್ಯಕೀಯ ಮಳಿಗೆ`, `ಪುರವರ ಶಾಲೆ`), extra town LED street lamps, and parked auto-rickshaws.
+- **Slimmer ("Thin") UI & Smoother Android Performance:** Made all menus, HUD panels, mission card, stamina bar, bike song popup, TV menu, joystick, and touch buttons sleek, compact, and translucent—never crowding phone screens—and turned off bush shadows on WebGL 2.0 for smoother Android FPS.
+- **Cleaned Up Unnecessary Files:** Removed old `horror_story` videos, superseded `tree_neem.glb` / `tree_coconut.glb` assets, and obsolete local release artifacts (`v0.1.0`–`v0.4.0`).
+
+## ✨ Prior `v0.4.0` Highlights (Included)
 
 - **Video Strictly Inside the 3D TV Screen (NO Popup Window on Desktop, Web OR Android!):**
   - Replaced the fullscreen Web/Android modal `<video>` overlay with an offscreen hidden `<video>` → `<canvas>` frame streamer feeding live frames straight onto the **3D `TV_Screen` mesh** strictly inside the 55" TV bezel inside **`ರಾಕೇಶ್ ಮನೆ`**.
@@ -124,7 +127,7 @@ Rakesh returns home to **ಸಿದ್ದನಹಳ್ಳಿ** and discovers that 
 - On Android Chrome, tap **⋮ → Add to Home screen** for fullscreen landscape app mode.
 
 ### Option 2: Windows 64-bit Desktop (Highest Visual Quality — Forward+ Vulkan)
-1. Download `Rakesh_Nammurina_Payana_v0.4.0_Windows_x64.zip` from [Releases](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.4.0).
+1. Download `Rakesh_Nammurina_Payana_v0.5.0_Windows_x64.zip` from [Releases](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.5.0).
 2. Extract the entire ZIP folder (keep `.exe` and `.pck` together).
 3. Run `Rakesh_Nammurina_Payana.exe`.
 

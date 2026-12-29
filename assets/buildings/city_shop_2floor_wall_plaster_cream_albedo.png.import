@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbn4gdn8pcc8k"
-path="res://.godot/imported/tree_neem_tree_bark_albedo.png-bf104b3c0677c3796d1d71712e7232a9.ctex"
+uid="uid://b2vlfi2qwghfy"
+path="res://.godot/imported/city_shop_2floor_wall_plaster_cream_albedo.png-26687ef18134f0004c31056723c5c9df.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "c347303d7e63b8491f04abf2f78fc917"
+"md5": "8dd95299a2ea5fe73d5b05367d4a144a"
 }
 
 [deps]
 
-source_file="res://assets/environments/tree_neem_tree_bark_albedo.png"
-dest_files=["res://.godot/imported/tree_neem_tree_bark_albedo.png-bf104b3c0677c3796d1d71712e7232a9.ctex"]
+source_file="res://assets/buildings/city_shop_2floor_wall_plaster_cream_albedo.png"
+dest_files=["res://.godot/imported/city_shop_2floor_wall_plaster_cream_albedo.png-26687ef18134f0004c31056723c5c9df.ctex"]
 
 [params]
 

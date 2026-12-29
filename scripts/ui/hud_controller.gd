@@ -33,7 +33,7 @@ var is_dlg_open := false
 var _showing_tv_hint := false
 var touch_layer: Control
 var joy_center := Vector2.ZERO
-var joy_radius := 68.0
+var joy_radius := 56.0
 var joy_base: Panel
 var joy_knob: Panel
 var joy_touch_id := -1
@@ -81,40 +81,40 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# 1. Top-Left: Village badge & Mission Card (Kannada)
+	# 1. Top-Left: Slim Village badge & Mission Card (Kannada)
 	var tl := PanelContainer.new()
-	tl.position = Vector2(16, 14)
-	tl.custom_minimum_size = Vector2(290, 0)
-	tl.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.72), Color(0.92, 0.74, 0.36, 0.75)))
+	tl.position = Vector2(12, 10)
+	tl.custom_minimum_size = Vector2(236, 0)
+	tl.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.66), Color(0.92, 0.74, 0.36, 0.65)))
 	root.add_child(tl)
-	var tlv := VBoxContainer.new(); tlv.add_theme_constant_override("separation", 3); tl.add_child(tlv)
-	lbl_village = _mk_lbl(I18n.t("villages.siddanahalli"), 20, true, Color(1.0, 0.88, 0.56))
+	var tlv := VBoxContainer.new(); tlv.add_theme_constant_override("separation", 1); tl.add_child(tlv)
+	lbl_village = _mk_lbl(I18n.t("villages.siddanahalli"), 16, true, Color(1.0, 0.88, 0.56))
 	tlv.add_child(lbl_village)
-	lbl_mission_title = _mk_lbl("", 15, true, Color(0.98, 0.96, 0.92))
+	lbl_mission_title = _mk_lbl("", 13, true, Color(0.98, 0.96, 0.92))
 	tlv.add_child(lbl_mission_title)
-	lbl_objective = _mk_lbl("", 14, false, Color(0.88, 0.86, 0.80))
+	lbl_objective = _mk_lbl("", 12, false, Color(0.88, 0.86, 0.80))
 	lbl_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_objective.custom_minimum_size.x = 270
+	lbl_objective.custom_minimum_size.x = 220
 	tlv.add_child(lbl_objective)
-	lbl_distance = _mk_lbl("", 13, false, Color(0.95, 0.78, 0.38))
+	lbl_distance = _mk_lbl("", 11, false, Color(0.95, 0.78, 0.38))
 	tlv.add_child(lbl_distance)
 
-	# 2. Top-Right: Compact Stamina Card + Mobile Map/Pause Buttons
+	# 2. Top-Right: Slim Stamina Bar + Compact Map/Pause Buttons
 	var tr_vbox := VBoxContainer.new()
 	tr_vbox.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	tr_vbox.offset_left = -245; tr_vbox.offset_right = -16; tr_vbox.offset_top = 14; tr_vbox.offset_bottom = 135
-	tr_vbox.add_theme_constant_override("separation", 8)
+	tr_vbox.offset_left = -188; tr_vbox.offset_right = -12; tr_vbox.offset_top = 10; tr_vbox.offset_bottom = 96
+	tr_vbox.add_theme_constant_override("separation", 5)
 	root.add_child(tr_vbox)
 
 	var tr := PanelContainer.new()
-	tr.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.68), Color(0.7, 0.6, 0.4, 0.45)))
+	tr.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.62), Color(0.7, 0.6, 0.4, 0.40)))
 	tr_vbox.add_child(tr)
-	var trv := VBoxContainer.new(); tr.add_child(trv)
-	trv.add_child(_mk_lbl(I18n.t("hud.stamina"), 14, true, Color(0.95, 0.92, 0.85)))
+	var trv := VBoxContainer.new(); trv.add_theme_constant_override("separation", 2); tr.add_child(trv)
+	trv.add_child(_mk_lbl(I18n.t("hud.stamina"), 11, true, Color(0.95, 0.92, 0.85)))
 	stamina_bar = ProgressBar.new()
 	stamina_bar.min_value = 0; stamina_bar.max_value = 100; stamina_bar.value = 100
 	stamina_bar.show_percentage = false
-	stamina_bar.custom_minimum_size = Vector2(195, 12)
+	stamina_bar.custom_minimum_size = Vector2(150, 7)
 	var st_bg := StyleBoxFlat.new()
 	st_bg.bg_color = Color(0.16, 0.14, 0.12, 0.90)
 	st_bg.set_corner_radius_all(5)
@@ -245,30 +245,30 @@ func _build_touch_controls(root: Control) -> void:
 	touch_layer.visible = false
 	root.add_child(touch_layer)
 
-	# Virtual Joystick Base (bottom-left)
+	# Virtual Joystick Base (slim, crisp bottom-left Android control)
 	joy_base = Panel.new()
-	joy_base.custom_minimum_size = Vector2(148, 148)
-	joy_base.size = Vector2(148, 148)
+	joy_base.custom_minimum_size = Vector2(126, 126)
+	joy_base.size = Vector2(126, 126)
 	joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var jb := StyleBoxFlat.new()
-	jb.bg_color = Color(0.08, 0.07, 0.06, 0.42)
-	jb.border_color = Color(0.95, 0.80, 0.42, 0.65)
-	jb.set_border_width_all(3); jb.set_corner_radius_all(74)
+	jb.bg_color = Color(0.08, 0.07, 0.06, 0.34)
+	jb.border_color = Color(0.95, 0.80, 0.42, 0.58)
+	jb.set_border_width_all(1); jb.set_corner_radius_all(63)
 	joy_base.add_theme_stylebox_override("panel", jb)
 	touch_layer.add_child(joy_base)
 
 	joy_knob = Panel.new()
-	joy_knob.size = Vector2(62, 62)
+	joy_knob.size = Vector2(52, 52)
 	joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var jk := StyleBoxFlat.new()
-	jk.bg_color = Color(0.95, 0.80, 0.42, 0.72)
-	jk.border_color = Color(1, 0.96, 0.85, 0.9)
-	jk.set_border_width_all(2); jk.set_corner_radius_all(31)
+	jk.bg_color = Color(0.95, 0.80, 0.42, 0.68)
+	jk.border_color = Color(1, 0.96, 0.85, 0.85)
+	jk.set_border_width_all(1); jk.set_corner_radius_all(26)
 	joy_knob.add_theme_stylebox_override("panel", jk)
 	joy_base.add_child(joy_knob)
 
-	# Bottom-Right Action Buttons
-	btn_interact = _mk_round_btn(I18n.t("hud.touch_interact", "ಬಳಕೆ"), 86, Color(0.56, 0.16, 0.20, 0.78))
+	# Bottom-Right Action Buttons (sleek thin Android touch circles)
+	btn_interact = _mk_round_btn(I18n.t("hud.touch_interact", "ಬಳಕೆ"), 68, Color(0.56, 0.16, 0.20, 0.72))
 	btn_interact.pressed.connect(func():
 		if is_dlg_open:
 			_advance_dialogue()
@@ -279,7 +279,7 @@ func _build_touch_controls(root: Control) -> void:
 	)
 	touch_layer.add_child(btn_interact)
 
-	btn_jump = _mk_round_btn(I18n.t("hud.touch_jump", "ಜಿಗಿತ"), 74, Color(0.14, 0.14, 0.16, 0.72))
+	btn_jump = _mk_round_btn(I18n.t("hud.touch_jump", "ಜಿಗಿತ"), 58, Color(0.14, 0.14, 0.16, 0.66))
 	btn_jump.button_down.connect(func():
 		if player_ref: player_ref.trigger_jump_or_brake(true)
 	)
@@ -288,7 +288,7 @@ func _build_touch_controls(root: Control) -> void:
 	)
 	touch_layer.add_child(btn_jump)
 
-	btn_run = _mk_round_btn(I18n.t("hud.touch_run", "ಓಟ"), 66, Color(0.12, 0.26, 0.16, 0.72))
+	btn_run = _mk_round_btn(I18n.t("hud.touch_run", "ಓಟ"), 54, Color(0.12, 0.26, 0.16, 0.66))
 	btn_run.toggle_mode = true
 	btn_run.toggled.connect(func(on):
 		if player_ref: player_ref.touch_sprint = on
@@ -302,11 +302,11 @@ func _mk_round_btn(label: String, diam: int, col: Color) -> Button:
 	b.custom_minimum_size = Vector2(diam, diam)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", I18n.font_bold)
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 13)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
-	sb.border_color = Color(0.95, 0.80, 0.42, 0.82)
-	sb.set_border_width_all(2)
+	sb.border_color = Color(0.95, 0.80, 0.42, 0.72)
+	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(int(diam * 0.5))
 	b.add_theme_stylebox_override("normal", sb)
 	var pr := sb.duplicate() as StyleBoxFlat
@@ -319,11 +319,11 @@ func _mk_round_btn(label: String, diam: int, col: Color) -> Button:
 func _mk_small_btn(label: String) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(88, 34)
+	b.custom_minimum_size = Vector2(72, 26)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", I18n.font_bold)
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_stylebox_override("normal", _glass_box(Color(0.10, 0.09, 0.08, 0.78), Color(0.90, 0.74, 0.38, 0.75)))
+	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_stylebox_override("normal", _glass_box(Color(0.10, 0.09, 0.08, 0.72), Color(0.90, 0.74, 0.38, 0.65)))
 	b.add_theme_color_override("font_color", Color(1, 0.95, 0.82))
 	return b
 
@@ -333,16 +333,16 @@ func _update_layout_for_viewport() -> void:
 	if rotate_banner:
 		rotate_banner.visible = touch_enabled and is_portrait
 	if joy_base:
-		joy_base.position = Vector2(28, vs.y - 182)
+		joy_base.position = Vector2(22, vs.y - 150)
 		joy_center = joy_base.position + joy_base.size * 0.5
 		if joy_touch_id < 0:
 			joy_knob.position = (joy_base.size - joy_knob.size) * 0.5
 	if btn_interact:
-		btn_interact.position = Vector2(vs.x - 118, vs.y - 196)
+		btn_interact.position = Vector2(vs.x - 94, vs.y - 156)
 	if btn_jump:
-		btn_jump.position = Vector2(vs.x - 194, vs.y - 108)
+		btn_jump.position = Vector2(vs.x - 156, vs.y - 84)
 	if btn_run:
-		btn_run.position = Vector2(vs.x - 98, vs.y - 96)
+		btn_run.position = Vector2(vs.x - 80, vs.y - 78)
 	if hint_bg:
 		hint_bg.visible = not touch_enabled
 
@@ -430,24 +430,24 @@ func _build_song_player(root: Control) -> void:
 	song_panel = PanelContainer.new()
 	song_panel.visible = false
 	song_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	song_panel.offset_left = 16; song_panel.offset_right = 306
-	song_panel.offset_top = 172; song_panel.offset_bottom = 350
-	song_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.12, 0.06, 0.07, 0.88), Color(0.95, 0.78, 0.36, 0.90)))
+	song_panel.offset_left = 12; song_panel.offset_right = 248
+	song_panel.offset_top = 136; song_panel.offset_bottom = 290
+	song_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.12, 0.06, 0.07, 0.80), Color(0.95, 0.78, 0.36, 0.78)))
 	root.add_child(song_panel)
 
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); song_panel.add_child(vb)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 4); song_panel.add_child(vb)
 	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var title := _mk_lbl(I18n.t("hud.songs_title", "ಬೈಕ್ ಹಾಡುಗಳು (MP3)"), 16, true, Color(1.0, 0.88, 0.50))
+	var title := _mk_lbl(I18n.t("hud.songs_title", "ಬೈಕ್ ಹಾಡುಗಳು (MP3)"), 13, true, Color(1.0, 0.88, 0.50))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title)
 	var b_hide := _mk_small_btn("×")
-	b_hide.custom_minimum_size = Vector2(36, 28)
+	b_hide.custom_minimum_size = Vector2(28, 22)
 	b_hide.pressed.connect(func(): song_panel.visible = false)
 	hdr.add_child(b_hide)
 
 	for i in range(songs.size()):
 		var sb := _mk_small_btn(str(i + 1) + ". " + songs[i][0])
-		sb.custom_minimum_size = Vector2(256, 30)
+		sb.custom_minimum_size = Vector2(210, 24)
 		var idx := i
 		sb.pressed.connect(func(): _play_song(idx))
 		vb.add_child(sb)
@@ -493,15 +493,15 @@ func _build_tv_menu(root: Control) -> void:
 	tv_panel = PanelContainer.new()
 	tv_panel.visible = false
 	tv_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	tv_panel.offset_left = -245; tv_panel.offset_right = 245
-	tv_panel.offset_top = -185; tv_panel.offset_bottom = 185
-	tv_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.06, 0.05, 0.08, 0.94), Color(0.95, 0.78, 0.38, 0.92)))
+	tv_panel.offset_left = -180; tv_panel.offset_right = 180
+	tv_panel.offset_top = -140; tv_panel.offset_bottom = 140
+	tv_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.06, 0.05, 0.08, 0.90), Color(0.95, 0.78, 0.38, 0.82)))
 	root.add_child(tv_panel)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); tv_panel.add_child(vb)
-	var hdr := _mk_lbl(I18n.t("hud.tv_title", "ರಾಕೇಶ್ ಮನೆ – ಸ್ಮಾರ್ಟ್ ಟಿವಿ"), 21, true, Color(1.0, 0.88, 0.50))
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); tv_panel.add_child(vb)
+	var hdr := _mk_lbl(I18n.t("hud.tv_title", "ರಾಕೇಶ್ ಮನೆ – ಸ್ಮಾರ್ಟ್ ಟಿವಿ"), 16, true, Color(1.0, 0.88, 0.50))
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(hdr)
-	tv_status_lbl = _mk_lbl("", 13, false, Color(0.55, 0.95, 0.65))
+	tv_status_lbl = _mk_lbl("", 11, false, Color(0.55, 0.95, 0.65))
 	tv_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(tv_status_lbl)
 
@@ -512,9 +512,9 @@ func _build_tv_menu(root: Control) -> void:
 	)
 	vb.add_child(tv_btn_v1)
 
-	tv_btn_v2 = _mk_btn(I18n.t("hud.tv_video_2", "ಭಯಾನಕ ಕಥೆ (Horror Story)"), false)
+	tv_btn_v2 = _mk_btn(I18n.t("hud.tv_video_2", "ರಾಕಿ ಕಥೆ (Raki Story)"), false)
 	tv_btn_v2.pressed.connect(func():
-		if house_ref: house_ref.play_video("horror_story")
+		if house_ref: house_ref.play_video("raki_story")
 		tv_panel.visible = false
 	)
 	vb.add_child(tv_btn_v2)
@@ -569,17 +569,18 @@ func _mk_lbl(txt: String, sz: int, bold: bool, col: Color) -> Label:
 func _glass_box(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg; sb.border_color = border
-	sb.set_border_width_all(2); sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(12)
+	sb.set_border_width_all(1); sb.set_corner_radius_all(7)
+	sb.content_margin_left = 8; sb.content_margin_right = 8
+	sb.content_margin_top = 5; sb.content_margin_bottom = 5
 	return sb
 
 func _mk_btn(txt: String, primary := false) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.custom_minimum_size = Vector2(280, 48)
+	b.custom_minimum_size = Vector2(220, 34)
 	b.add_theme_font_override("font", I18n.font_bold)
-	b.add_theme_font_size_override("font_size", 19)
-	b.add_theme_stylebox_override("normal", _glass_box(Color(0.52, 0.14, 0.19, 0.94) if primary else Color(0.16, 0.14, 0.12, 0.9), Color(0.92, 0.74, 0.36, 0.85)))
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_stylebox_override("normal", _glass_box(Color(0.52, 0.14, 0.19, 0.90) if primary else Color(0.14, 0.12, 0.11, 0.84), Color(0.92, 0.74, 0.36, 0.75)))
 	return b
 
 func _build_map_panel(root: Control) -> void:
@@ -647,11 +648,11 @@ func _build_pause_panel(root: Control) -> void:
 	pause_panel = PanelContainer.new()
 	pause_panel.visible = false
 	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	pause_panel.offset_left = -200; pause_panel.offset_right = 200; pause_panel.offset_top = -215; pause_panel.offset_bottom = 215
-	pause_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.94), Color(0.92, 0.74, 0.36, 0.85)))
+	pause_panel.offset_left = -160; pause_panel.offset_right = 160; pause_panel.offset_top = -155; pause_panel.offset_bottom = 155
+	pause_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.90), Color(0.92, 0.74, 0.36, 0.78)))
 	root.add_child(pause_panel)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); pause_panel.add_child(vb)
-	var hdr := _mk_lbl(I18n.t("menu.pause_title"), 24, true, Color(1, 0.92, 0.72))
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); pause_panel.add_child(vb)
+	var hdr := _mk_lbl(I18n.t("menu.pause_title"), 17, true, Color(1, 0.92, 0.72))
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(hdr)
 	var b_res := _mk_btn(I18n.t("menu.resume"), true)

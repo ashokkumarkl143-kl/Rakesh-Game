@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsi0w46smpygf"
-path="res://.godot/imported/tree_coconut_tree_bark_roughness.png-316952eac0c4b8a0c0e5baa6ca69181e.ctex"
+uid="uid://uxmbl7r7t23p"
+path="res://.godot/imported/city_shop_2floor_granite_rock_normal.png-ba00c86e36eb845deab1b61d6bd5a267.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "fae80fc7cd9fe1efce158ef7550f301b"
+"md5": "8d744f9c257e8108830a09dac9ebd471"
 }
 
 [deps]
 
-source_file="res://assets/environments/tree_coconut_tree_bark_roughness.png"
-dest_files=["res://.godot/imported/tree_coconut_tree_bark_roughness.png-316952eac0c4b8a0c0e5baa6ca69181e.ctex"]
+source_file="res://assets/buildings/city_shop_2floor_granite_rock_normal.png"
+dest_files=["res://.godot/imported/city_shop_2floor_granite_rock_normal.png-ba00c86e36eb845deab1b61d6bd5a267.ctex"]
 
 [params]
 

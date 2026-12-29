@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bmm1uj5jiqv3h"
-path="res://.godot/imported/tree_coconut.glb-2b363a6197d4a8b467eb3f9fc44fda57.scn"
+uid="uid://dhu8yo4f5t87v"
+path="res://.godot/imported/city_apartment_3floor.glb-de42987047403cf4482b03ac2e51e2d4.scn"
 
 [deps]
 
-source_file="res://assets/environments/tree_coconut.glb"
-dest_files=["res://.godot/imported/tree_coconut.glb-2b363a6197d4a8b467eb3f9fc44fda57.scn"]
+source_file="res://assets/buildings/city_apartment_3floor.glb"
+dest_files=["res://.godot/imported/city_apartment_3floor.glb-de42987047403cf4482b03ac2e51e2d4.scn"]
 
 [params]
 

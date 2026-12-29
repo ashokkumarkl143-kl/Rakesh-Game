@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5uuw40rawfqm"
-path="res://.godot/imported/tree_coconut_tree_bark_normal.png-8ebf92ba626e7338076979125f16cf38.ctex"
+uid="uid://db8bwl1a31htr"
+path="res://.godot/imported/city_apartment_3floor_wall_plaster_ochre_normal.png-5eaba65279b593d233959df4f4bdb8ad.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "1988d108037ffcd643ff04dea9a08155"
+"md5": "6ac9df3c79f826ff31eca03c290a35f4"
 }
 
 [deps]
 
-source_file="res://assets/environments/tree_coconut_tree_bark_normal.png"
-dest_files=["res://.godot/imported/tree_coconut_tree_bark_normal.png-8ebf92ba626e7338076979125f16cf38.ctex"]
+source_file="res://assets/buildings/city_apartment_3floor_wall_plaster_ochre_normal.png"
+dest_files=["res://.godot/imported/city_apartment_3floor_wall_plaster_ochre_normal.png-5eaba65279b593d233959df4f4bdb8ad.ctex"]
 
 [params]
 

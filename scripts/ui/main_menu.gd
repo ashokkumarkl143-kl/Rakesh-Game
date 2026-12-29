@@ -94,14 +94,16 @@ func _ready() -> void:
 func _mk_btn(label: String, primary: bool) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(340, 56)
+	b.custom_minimum_size = Vector2(276, 40)
 	b.add_theme_font_override("font", I18n.font_bold if primary else I18n.font_medium)
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", 17)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.54, 0.14, 0.19, 0.92) if primary else Color(0.14, 0.12, 0.11, 0.80)
-	sb.border_color = Color(0.95, 0.78, 0.42, 0.9) if primary else Color(0.65, 0.56, 0.44, 0.5)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
+	sb.bg_color = Color(0.54, 0.14, 0.19, 0.88) if primary else Color(0.12, 0.10, 0.09, 0.74)
+	sb.border_color = Color(0.95, 0.78, 0.42, 0.82) if primary else Color(0.65, 0.56, 0.44, 0.42)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 14; sb.content_margin_right = 14
+	sb.content_margin_top = 4; sb.content_margin_bottom = 4
 	b.add_theme_stylebox_override("normal", sb)
 	var hsb := sb.duplicate() as StyleBoxFlat
 	hsb.bg_color = Color(0.68, 0.20, 0.26, 0.98) if primary else Color(0.24, 0.20, 0.18, 0.92)
@@ -210,7 +212,7 @@ func _build_preview_stage(vp: SubViewport) -> void:
 	h.position = Vector3(-3.8, 0, -9.8); h.rotation_degrees.y = 20
 	vp.add_child(h)
 
-	var tr := (load("res://assets/environments/tree_neem.glb") as PackedScene).instantiate()
+	var tr := (load("res://assets/environments/tree_neem_lush.glb") as PackedScene).instantiate()
 	tr.position = Vector3(5.6, 0, -8.2)
 	vp.add_child(tr)
 

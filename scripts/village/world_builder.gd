@@ -510,20 +510,107 @@ func _build_siddanahalli() -> void:
 	bs_lbl.modulate = Color(1.0, 0.92, 0.45)
 	add_child(bs_lbl)
 
+func _add_sign_label(txt: String, pos: Vector3, yaw_deg: float, col := Color(1.0, 0.94, 0.62), px := 0.0072) -> void:
+	var lbl := Label3D.new()
+	lbl.text = txt
+	lbl.font = I18n.font_bold
+	lbl.font_size = 52
+	lbl.pixel_size = px
+	lbl.position = pos
+	lbl.rotation_degrees.y = yaw_deg
+	lbl.modulate = col
+	lbl.outline_modulate = Color(0.08, 0.08, 0.14)
+	lbl.outline_size = 8
+	add_child(lbl)
+
 func _build_puravara() -> void:
 	# Welcome arch entering Puravara along connecting road!
 	_build_village_arch(260, road_center_z(260), -90, "ಪುರವರಕ್ಕೆ ಸುಸ್ವಾಗತ")
-	# Real OSM Puravara junction village cluster (x ~ 305..365)
-	_place_building("res://assets/buildings/house_rcc_cream.glb", 295, -48, 0)
-	_place_building("res://assets/buildings/house_mangalore_cream.glb", 312, -52, 0)
-	_place_building("res://assets/buildings/house_mangalore_ochre.glb", 352, -46, -90)
-	_place_building("res://assets/buildings/shop_kirana.glb", 352, -24, -90, true, Vector3(6.8, 4.2, 5.4))
-	_place_building("res://assets/buildings/house_rcc_blue.glb", 356, 2, -90)
-	_place_building("res://assets/buildings/house_mangalore_cream.glb", 354, 26, -90)
-	_place_building("res://assets/buildings/village_temple_shrine.glb", 312, 18, 90, true, Vector3(6.4, 6.2, 7.6))
+	# Terrain-hugging paved cross streets turning Puravara into a lively mini-city!
+	var pts_cross_n := PackedVector3Array()
+	var pts_cross_s := PackedVector3Array()
+	var pts_ew_ext := PackedVector3Array()
+	for i in range(17):
+		var cx := lerpf(274.0, 424.0, float(i) / 16.0)
+		pts_cross_n.append(Vector3(cx, get_height(cx, -92.0) + 0.24, -92.0))
+		pts_cross_s.append(Vector3(cx, get_height(cx, 68.0) + 0.24, 68.0))
+		pts_ew_ext.append(Vector3(cx, get_height(cx, -34.0) + 0.23, -34.0))
+	_build_road_ribbon(pts_cross_n, 6.2)
+	_build_road_ribbon(pts_cross_s, 6.2)
+	_build_road_ribbon(pts_ew_ext, 6.4)
+
+	# --- WEST BLOCK (North & South of E-W road, facing main town square) ---
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      290, -50, 0,   true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 312, -52, 0,   true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/house_rcc_cream.glb",       288, -74, 0)
+	_place_building("res://assets/buildings/house_mangalore_cream.glb", 308, -76, 0)
+	_place_building("res://assets/buildings/city_complex_4floor.glb",   306, -110, 0,  true, Vector3(14.4, 14.2, 11.2))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      286, -110, 0,  true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 308, -142, 0,  true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/house_rcc_blue.glb",        286, -142, 0)
+	_place_building("res://assets/buildings/village_temple_shrine.glb", 312, 18,  90,  true, Vector3(6.4, 6.2, 7.6))
+	_place_building("res://assets/buildings/city_school_hall.glb",      298, 46,  90,  true, Vector3(16.5, 8.0, 9.8))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 304, 88,  180, true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      286, 88,  180, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/house_mangalore_ochre.glb", 302, 120, 180)
+	_place_building("res://assets/buildings/house_rcc_cream.glb",       284, 120, 180)
+
+	# --- EAST MAIN COMMERCIAL BOULEVARD (Dense Karnataka Town / Mini-City!) ---
+	_place_building("res://assets/buildings/city_complex_4floor.glb",   354, -52, -90, true, Vector3(14.4, 14.2, 11.2))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      352, -24, -90, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 354,   2, -90, true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      352,  26, -90, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_complex_4floor.glb",   354,  50, -90, true, Vector3(14.4, 14.2, 11.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 354, -74, -90, true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      352, -110,-90, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_complex_4floor.glb",   356, -138,-90, true, Vector3(14.4, 14.2, 11.2))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      354,  88, -90, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 356, 116, -90, true, Vector3(12.6, 10.6, 9.6))
+
+	# --- SECOND EASTERN CITY ROW (Full Skyline Depth!) ---
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 384, -52, 180, true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_complex_4floor.glb",   406, -54, 180, true, Vector3(14.4, 14.2, 11.2))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      382, -18, 0,   true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 406, -16, 0,   true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_complex_4floor.glb",   386, -110, 0,  true, Vector3(14.4, 14.2, 11.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 408, -110, 0,  true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      386,  20, 180, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/city_apartment_3floor.glb", 408,  20, 180, true, Vector3(12.6, 10.6, 9.6))
+	_place_building("res://assets/buildings/city_shop_2floor.glb",      386,  86, 180, true, Vector3(10.6, 7.2, 8.2))
+	_place_building("res://assets/buildings/house_rcc_blue.glb",        408,  86, 180)
+	_place_building("res://assets/buildings/shop_kirana.glb",           382,  52, 0,   true, Vector3(6.8, 4.2, 5.4))
+
+	# Kannada City Landmark Signboards (HarfBuzz crisp text!)
+	_add_sign_label("ಪುರವರ ಬ್ಯಾಂಕ್", Vector3(346.2, get_height(354,-52)+4.0, -52), -90, Color(1.0, 0.92, 0.56))
+	_add_sign_label("ಹೋಟೆಲ್ ಸಾಗರ್", Vector3(346.2, get_height(352,-24)+4.0, -24), -90, Color(1.0, 0.92, 0.56))
+	_add_sign_label("ಮಾರುಕಟ್ಟೆ ಸಂಕೀರ್ಣ", Vector3(346.2, get_height(354,50)+4.0, 50), -90, Color(1.0, 0.92, 0.56))
+	_add_sign_label("ವಸ್ತ್ರಾಲಯ", Vector3(346.2, get_height(352,26)+4.0, 26), -90, Color(1.0, 0.92, 0.56))
+	_add_sign_label("ವೈದ್ಯಕೀಯ ಮಳಿಗೆ", Vector3(306, get_height(306,-110)+4.0, -104.2), 0, Color(0.75, 1.0, 0.85))
+	_add_sign_label("ಪುರವರ ಶಾಲೆ", Vector3(303.6, get_height(298,46)+6.8, 46), 90, Color(1.0, 0.96, 0.82))
+
+	# Bus stand, Aralikatte & extra parked auto-rickshaws for town bustle!
 	_place_building("res://assets/buildings/bus_stop_shelter.glb", 316, -8, 90, true, Vector3(4.6, 3.0, 2.4))
 	_place_building("res://assets/buildings/aralikatte_platform.glb", 308, -2, 0, true, Vector3(6.2, 1.1, 6.2))
 	_place_building("res://assets/environments/tree_peepal.glb", 308, -2, 42, false)
+	_place_building("res://assets/vehicles/auto_rickshaw.glb", 342, 12, 178, true, Vector3(1.4, 1.7, 2.4))
+	_place_building("res://assets/vehicles/auto_rickshaw.glb", 342, -38, 12, true, Vector3(1.4, 1.7, 2.4))
+
+	# Town LED Street Lamps flanking Puravara Main Road (auto-lit at Evening/Night!)
+	var lp_m := StandardMaterial3D.new(); lp_m.albedo_color = Color(0.22, 0.24, 0.26); lp_m.metallic = 0.7
+	for lspec in [[-100, -1], [-60, 1], [-18, -1], [18, 1], [58, -1], [98, 1]]:
+		var lz: float = float(lspec[0])
+		var lx: float = 332.0 + sin(lz * 0.014) * 8.0 + float(lspec[1]) * 5.2
+		var gy := get_height(lx, lz)
+		var pole := MeshInstance3D.new(); var pbx := BoxMesh.new(); pbx.size = Vector3(0.14, 6.8, 0.14)
+		pole.mesh = pbx; pole.position = Vector3(lx, gy + 3.4, lz); pole.material_override = lp_m; add_child(pole)
+		var bulb := MeshInstance3D.new(); var bbx := BoxMesh.new(); bbx.size = Vector3(0.32, 0.12, 0.50)
+		bulb.mesh = bbx; bulb.position = Vector3(lx - float(lspec[1]) * 0.45, gy + 6.75, lz)
+		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(1.0, 0.92, 0.70)
+		bm.emission_enabled = true; bm.emission = Color(1.0, 0.84, 0.48); bm.emission_energy_multiplier = 0.2
+		bulb.material_override = bm; add_child(bulb); street_bulbs.append(bm)
+		var ol := OmniLight3D.new(); ol.position = Vector3(lx - float(lspec[1]) * 0.5, gy + 6.4, lz)
+		ol.light_color = Color(1.0, 0.84, 0.52); ol.light_energy = 0.0; ol.omni_range = 18.0
+		add_child(ol); street_lamps.append(ol)
 
 	var bs_lbl := Label3D.new()
 	bs_lbl.text = "ಪುರವರ ಬಸ್ ನಿಲ್ದಾಣ"
@@ -673,8 +760,7 @@ func _is_clear_for_tree(x: float, z: float, min_road_d := 5.5) -> bool:
 		[-354.0, -296.0, 22.0, 42.0],    # Siddanahalli south row incl. Rakesh House & temple
 		[-273.0, -257.0, 14.0, 30.0],    # Siddanahalli aralikatte
 		[-248.0, -236.0, 4.0, 21.0],     # Siddanahalli welcome arch
-		[287.0, 365.0, -61.0, -16.0],    # Puravara north cluster
-		[304.0, 365.0, -15.0, 35.0],     # Puravara south cluster
+		[274.0, 422.0, -156.0, 134.0],   # Expanded Puravara mini-city urban district!
 		[253.0, 267.0, -35.0, -17.0],    # Puravara welcome arch
 	]
 	for r in excl:
@@ -682,7 +768,7 @@ func _is_clear_for_tree(x: float, z: float, min_road_d := 5.5) -> bool:
 			return false
 	return true
 
-func _spawn_multimesh_glb(glb_path: String, xforms: Array[Transform3D], alpha_cut := 0.34, tint := Color.WHITE) -> void:
+func _spawn_multimesh_glb(glb_path: String, xforms: Array[Transform3D], alpha_cut := 0.34, tint := Color.WHITE, cast_shad := true) -> void:
 	if xforms.is_empty():
 		return
 	var ps := _load_glb(glb_path)
@@ -715,7 +801,7 @@ func _spawn_multimesh_glb(glb_path: String, xforms: Array[Transform3D], alpha_cu
 			mm.set_instance_transform(i, xforms[i])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shad else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 	tmp.queue_free()
 
@@ -805,10 +891,10 @@ func _populate_fields_and_vegetation() -> void:
 		if _is_clear_for_tree(gx, gz, 6.5):
 			add_tree.call(2 if rng.randf() < 0.34 else (0 if rng.randf() < 0.6 else 1), gx, gz, 0.88, 1.38)
 
-	_spawn_multimesh_glb("res://assets/environments/tree_neem_lush.glb", neem_xf, 0.34, Color(1.0, 1.0, 1.0))
-	_spawn_multimesh_glb("res://assets/environments/tree_banyan_shady.glb", banyan_xf, 0.34, Color(0.76, 0.90, 0.72))
-	_spawn_multimesh_glb("res://assets/environments/tree_coconut_lush.glb", coco_xf, 0.32, Color(1.0, 1.0, 1.0))
-	_spawn_multimesh_glb("res://assets/environments/roadside_bush.glb", bush_xf, 0.36, Color(0.95, 1.0, 0.90))
+	_spawn_multimesh_glb("res://assets/environments/tree_neem_lush.glb", neem_xf, 0.34, Color(1.0, 1.0, 1.0), true)
+	_spawn_multimesh_glb("res://assets/environments/tree_banyan_shady.glb", banyan_xf, 0.34, Color(0.76, 0.90, 0.72), true)
+	_spawn_multimesh_glb("res://assets/environments/tree_coconut_lush.glb", coco_xf, 0.32, Color(1.0, 1.0, 1.0), true)
+	_spawn_multimesh_glb("res://assets/environments/roadside_bush.glb", bush_xf, 0.36, Color(0.95, 1.0, 0.90), not OS.has_feature("web"))
 	print("VEG INSTANCED: neem=", neem_xf.size(), " banyan=", banyan_xf.size(), " coco=", coco_xf.size(), " bush=", bush_xf.size())
 
 	# Iconic Madhugiri granite boulders around rocky outskirts

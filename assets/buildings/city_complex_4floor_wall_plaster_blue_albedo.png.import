@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c386cddljewxl"
-path="res://.godot/imported/tree_neem_leaf_neem_rgba.png-27554fb10bf57218e3dff2fbb2aa9800.ctex"
+uid="uid://wjfuaayga7j7"
+path="res://.godot/imported/city_complex_4floor_wall_plaster_blue_albedo.png-4cf4c68c01cd40f398f142e1cadac330.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d4eb92e1e16cb3492e6a5c06ad88bf30"
+"md5": "cf466e7de8654a0e1481a5e72933187a"
 }
 
 [deps]
 
-source_file="res://assets/environments/tree_neem_leaf_neem_rgba.png"
-dest_files=["res://.godot/imported/tree_neem_leaf_neem_rgba.png-27554fb10bf57218e3dff2fbb2aa9800.ctex"]
+source_file="res://assets/buildings/city_complex_4floor_wall_plaster_blue_albedo.png"
+dest_files=["res://.godot/imported/city_complex_4floor_wall_plaster_blue_albedo.png-4cf4c68c01cd40f398f142e1cadac330.ctex"]
 
 [params]
 

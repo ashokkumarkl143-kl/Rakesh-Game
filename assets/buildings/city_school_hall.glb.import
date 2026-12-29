@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cb4h3lx18cc6w"
-path="res://.godot/imported/tree_neem.glb-c781a6d3af014d81bc7a653205b948b5.scn"
+uid="uid://dm34j4t2qv3ds"
+path="res://.godot/imported/city_school_hall.glb-21ae2d3570afc039db4976bf740019c6.scn"
 
 [deps]
 
-source_file="res://assets/environments/tree_neem.glb"
-dest_files=["res://.godot/imported/tree_neem.glb-c781a6d3af014d81bc7a653205b948b5.scn"]
+source_file="res://assets/buildings/city_school_hall.glb"
+dest_files=["res://.godot/imported/city_school_hall.glb-21ae2d3570afc039db4976bf740019c6.scn"]
 
 [params]
 
