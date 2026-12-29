@@ -30,6 +30,7 @@ var is_map_open := false
 var is_dlg_open := false
 
 # Mobile / Touch Controls
+var _showing_tv_hint := false
 var touch_layer: Control
 var joy_center := Vector2.ZERO
 var joy_radius := 68.0
@@ -824,6 +825,12 @@ func _process(delta: float) -> void:
 		if toast_timer <= 0.0: toast_panel.visible = false
 	if is_map_open:
 		map_canvas.queue_redraw()
+	if house_ref and house_ref.is_sitting_on_sofa and not tv_panel.visible:
+		lbl_prompt.text = "[E] ಟಿವಿ ಮೆನು / ಸೋಫಾದಿಂದ ಏಳಲು"
+		_showing_tv_hint = true
+	elif _showing_tv_hint:
+		lbl_prompt.text = ""
+		_showing_tv_hint = false
 	if player_ref and player_ref.is_inside_tree():
 		var d := Vector2(player_ref.global_position.x - GameState.waypoint_pos.x,
 						 player_ref.global_position.z - GameState.waypoint_pos.z).length()

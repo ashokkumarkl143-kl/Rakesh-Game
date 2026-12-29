@@ -24,6 +24,10 @@ var porch_light: OmniLight3D = null
 var interior_light: OmniLight3D = null
 var current_video_key := ""
 var sofa_watch_cam: Camera3D = null
+var web_tv_playing := false
+var web_tv_poll := 0.0
+var web_tv_img: Image = null
+var web_tv_tex: ImageTexture = null
 
 var sofa_sit_local := Vector3(0.0, 0.35, 0.16)
 var prev_player_pos := Vector3.ZERO
@@ -288,9 +292,9 @@ func sit_on_sofa(player: Node3D) -> void:
 	if player.has_method("_play_anim"):
 		player._play_anim("Sit", 0.2)
 	if sofa_watch_cam:
-		# Over-the-shoulder living-room angle showing Rakesh seated on sofa + coffee desk + FULL Smart TV!
-		sofa_watch_cam.position = Vector3(0.68, 1.68, 1.58)
-		sofa_watch_cam.look_at(to_global(Vector3(-0.08, 1.62, -3.435)), Vector3.UP)
+		# Cozy living-room framing showing Rakesh seated on sofa + coffee desk + FULL 55" Smart TV!
+		sofa_watch_cam.position = Vector3(0.52, 1.66, 1.15)
+		sofa_watch_cam.look_at(to_global(Vector3(-0.06, 1.68, -3.435)), Vector3.UP)
 		sofa_watch_cam.make_current()
 	# Automatically pop up Smart TV Video selector when seated!
 	tv_menu_requested.emit(has_remote)
@@ -332,10 +336,12 @@ func play_video(key: String) -> void:
 				return
 		GameState.toast_requested.emit("ವೀಡಿಯೊ ಫೈಲ್ ಲಭ್ಯವಿಲ್ಲ: " + ogv_path)
 	else:
-		# Web / Android: launch hardware-accelerated HTML5 <video> streaming H.264 MP4!
+		# Web / Android: stream decoded H.264 MP4 frames strictly INSIDE the 3D TV screen bezel (NO popup window!)
 		var mp4_url := "videos/" + key + ".mp4"
-		var safe_title := title_kn.replace("'", "\\'")
-		JavaScriptBridge.eval("window.rakeshPlayTV && window.rakeshPlayTV('" + mp4_url + "', '" + safe_title + "');", true)
+		JavaScriptBridge.eval("window.rakeshPlayTV && window.rakeshPlayTV('" + mp4_url + "');", true)
+		web_tv_playing = true
+		web_tv_poll = 0.0
+		if interior_light: interior_light.light_energy = 1.05
 		video_state_changed.emit(title_kn, true)
 
 func stop_video() -> void:
@@ -352,6 +358,7 @@ func stop_video() -> void:
 	if interior_light: interior_light.light_energy = 2.6
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.rakeshStopTV && window.rakeshStopTV();", true)
+	web_tv_playing = false
 	current_video_key = ""
 	video_state_changed.emit("", false)
 
@@ -365,13 +372,37 @@ func _process(delta: float) -> void:
 	# Smoothly spin ceiling fan inside living room
 	if fan_node:
 		fan_node.rotate_y(delta * 4.8)
-	# Stream live video frames onto 3D TV Screen mesh on Desktop!
-	# Use UNSHADED backlit screen (no EMISSION_OP_ADD white blowout, no room-light glare!)
+	# Stream live video frames strictly inside the 3D TV Screen mesh (Desktop .ogv & Web/Android MP4)!
+	# Unshaded backlit screen keeps natural colors strictly inside TV bezel with zero white blowout or popup window!
 	if video_player and video_player.is_playing() and tv_mat:
 		var tex := video_player.get_video_texture()
 		if tex:
-			tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			tv_mat.emission_enabled = false
-			tv_mat.albedo_color = Color(0.92, 0.92, 0.92)
-			tv_mat.albedo_texture = tex
-			tv_mat.emission_texture = null
+			_apply_tv_texture(tex)
+	elif web_tv_playing and OS.has_feature("web") and tv_mat:
+		web_tv_poll += delta
+		if web_tv_poll >= 0.066:
+			web_tv_poll = 0.0
+			var still_on := bool(JavaScriptBridge.eval("!!window.rakeshTVPlaying", true))
+			if not still_on:
+				stop_video()
+			else:
+				var b64 := str(JavaScriptBridge.eval("window.rakeshGrabTVFrame ? window.rakeshGrabTVFrame() : ''", true))
+				if b64.length() > 64:
+					var raw := Marshalls.base64_to_raw(b64)
+					if not web_tv_img:
+						web_tv_img = Image.new()
+					if web_tv_img.load_jpg_from_buffer(raw) == OK:
+						if not web_tv_tex or web_tv_tex.get_size() != Vector2(web_tv_img.get_width(), web_tv_img.get_height()):
+							web_tv_tex = ImageTexture.create_from_image(web_tv_img)
+						else:
+							web_tv_tex.update(web_tv_img)
+						_apply_tv_texture(web_tv_tex)
+
+func _apply_tv_texture(tex: Texture2D) -> void:
+	if not tv_mat or not tex:
+		return
+	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tv_mat.emission_enabled = false
+	tv_mat.albedo_color = Color(0.94, 0.94, 0.94)
+	tv_mat.albedo_texture = tex
+	tv_mat.emission_texture = null

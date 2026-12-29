@@ -3,7 +3,7 @@
 **Rakesh – Journey Through Our Village**  
 A realistic third-person 3D open-world adventure game in **100% Kannada**, inspired by the real villages of **Siddanahalli (ಸಿದ್ದನಹಳ್ಳಿ)** and **Puravara (ಪುರವರ)** in Madhugiri Taluk, Tumakuru District, Karnataka, India.
 
-> **Version:** `v0.3.0 – Rakesh House (Smart TV), Bike MP3 Songs & Realism Update`  
+> **Version:** `v0.4.0 – Inside-TV Video Playback & Lush Tree-Lined Roads`  
 > **Engine:** Godot 4.8-stable (Desktop: **Forward+ Vulkan** · Laptop & Android Browser: **Compatibility WebGL 2.0 + PWA**)  
 > **3D Pipeline:** Blender 5.3.1 (glTF 2.0 / PBR)
 
@@ -14,35 +14,45 @@ A realistic third-person 3D open-world adventure game in **100% Kannada**, inspi
 - **Play in Browser (Laptop, PC & Android Phones):** [https://ashokkumarkl143-kl.github.io/Rakesh-Game/](https://ashokkumarkl143-kl.github.io/Rakesh-Game/)  
   - **On Android Chrome:** Rotate phone to **Landscape** for best view — multi-touch Kannada controls (`Joystick`, camera drag look, `ಬಳಕೆ`/`ಇಳಿಯಿರಿ`, `ಜಿಗಿತ`/`ಬ್ರೇಕ್`, `ಓಟ`, `ನಕ್ಷೆ`, `ನಿಲ್ಲಿಸಿ`) activate automatically. Tap **⋮ → Add to Home screen** to launch it fullscreen like an app!
   - **On Laptop / Desktop:** Use `WASD` + mouse look (click screen once to capture cursor), or toggle on-screen touch controls inside Pause (`ESC`).
-- **Download Windows 64-bit / Web Package (`v0.3.0`):** [GitHub Releases (`v0.3.0`)](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.3.0)
+- **Download Windows 64-bit / Web Package (`v0.4.0`):** [GitHub Releases (`v0.4.0`)](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.4.0)
 
 ---
 
-## 📸 Screenshots (`v0.3.0`)
+## 📸 Screenshots (`v0.4.0`)
 
-| ರಾಕೇಶ್ ಮನೆ (Rakesh House) Exterior | Sofa, Remote & Live 3D Smart TV (`Village Story`) |
+| Lush Tree-Lined Siddanahalli Avenue | Lush Tree-Lined Puravara Entrance |
 |---|---|
-| ![Rakesh House Exterior](documentation/screenshots/11_rakesh_house_exterior.png) | ![Rakesh House Smart TV](documentation/screenshots/12_rakesh_house_tv_sofa.png) |
+| ![Siddanahalli Tree Avenue](documentation/screenshots/15_road_full_of_trees_avenue.png) | ![Puravara Tree Avenue](documentation/screenshots/16_puravara_arch_lush_trees.png) |
 
-| Kannada Smart TV Menu (2 Videos) | Bike Ride + 3-MP3 Song Popup Player |
+| Riding Motorcycle Through Shaded Canopy | Live Video Strictly Inside 3D TV Bezel |
 |---|---|
-| ![Kannada Smart TV Menu](documentation/screenshots/13_tv_menu_kannada.png) | ![Bike Ride MP3 Songs](documentation/screenshots/14_bike_ride_songs_popup.png) |
+| ![Bike Ride Tree Avenue](documentation/screenshots/17_bike_ride_tree_avenue.png) | ![Inside 3D TV Screen](documentation/screenshots/18_rakesh_house_tv_inside.png) |
 
-| Main Menu (Kannada UI) | Android Phone Touch Controls HUD |
+| ರಾಕೇಶ್ ಮನೆ (Rakesh House) Exterior | Kannada Smart TV Menu (2 Videos) |
 |---|---|
-| ![Main Menu](documentation/screenshots/01_main_menu_kannada.png) | ![Mobile Touch HUD](documentation/screenshots/10_mobile_touch_hud.png) |
+| ![Rakesh House Exterior](documentation/screenshots/11_rakesh_house_exterior.png) | ![Kannada Smart TV Menu](documentation/screenshots/13_tv_menu_kannada.png) |
 
-| Siddanahalli Entrance Arch | Puravara Entrance Arch |
+| Bike Ride + 3-MP3 Song Popup Player | Android Phone Touch Controls HUD |
 |---|---|
-| ![Siddanahalli Arch](documentation/screenshots/04_siddanahalli_arch_street.png) | ![Puravara Arch](documentation/screenshots/05_puravara_arch_road.png) |
-
-| Interactive Kannada Map (`M`) | Kannada Dialogue System |
-|---|---|
-| ![Kannada Map](documentation/screenshots/07_kannada_map_overlay.png) | ![NPC Dialogue](documentation/screenshots/08_npc_dialogue_kannada.png) |
+| ![Bike Ride MP3 Songs](documentation/screenshots/14_bike_ride_songs_popup.png) | ![Mobile Touch HUD](documentation/screenshots/10_mobile_touch_hud.png) |
 
 ---
 
-## ✨ What's New in `v0.3.0`
+## ✨ What's New in `v0.4.0`
+
+- **Video Strictly Inside the 3D TV Screen (NO Popup Window on Desktop, Web OR Android!):**
+  - Replaced the fullscreen Web/Android modal `<video>` overlay with an offscreen hidden `<video>` → `<canvas>` frame streamer feeding live frames straight onto the **3D `TV_Screen` mesh** strictly inside the 55" TV bezel inside **`ರಾಕೇಶ್ ಮನೆ`**.
+  - Closer cozy sofa-watch camera framing so Rakesh sits cleanly watching **ಗ್ರಾಮದ ಕಥೆ (Village Story)** and **ಭಯಾನಕ ಕಥೆ (Horror Story)** directly on the TV screen with a subtle `[E] ಟಿವಿ ಮೆನು / ಸೋಫಾದಿಂದ ಏಳಲು` hint.
+- **Lush Realistic Tree-Lined Roads (Both Left & Right Full of Trees!):**
+  - Built 4 new realistic vegetation assets in Blender 5.3.1 with custom shaded RGBA foliage textures, flared bark trunks, curved fronds, and wildflowers:
+    - **`tree_neem_lush.glb`** (`236` instanced)
+    - **`tree_banyan_shady.glb`** (`145` instanced)
+    - **`tree_coconut_lush.glb`** (`182` instanced — ringed curved trunk, green coconuts, 16 arched fronds!)
+    - **`roadside_bush.glb`** (`336` instanced — flowering roadside shrubs!)
+  - Packed densely along **both left and right sides** of the Siddanahalli ↔ Puravara connecting road, Puravara N–S road, and Siddanahalli south lane using `MultiMeshInstance3D` instancing (`563` realistic trees + `336` bushes!) with real dappled leaf shadows across the asphalt.
+  - Updated the Web loading splash screen to Rakesh riding through the lush tree-lined village avenue.
+
+## ✨ Prior `v0.3.0` Highlights (Included)
 
 - **Walkable Rakesh House (`ರಾಕೇಶ್ ಮನೆ`):**
   - Built in Blender 5.3.1 with raised granite plinth, easy walk-in porch steps, glowing porch bulb, bold Kannada **`ರಾಕೇಶ್ ಮನೆ`** nameplate, wide-open teak doorway, Mangalore tile roof, and blue Sintex tank.
@@ -114,7 +124,7 @@ Rakesh returns home to **ಸಿದ್ದನಹಳ್ಳಿ** and discovers that 
 - On Android Chrome, tap **⋮ → Add to Home screen** for fullscreen landscape app mode.
 
 ### Option 2: Windows 64-bit Desktop (Highest Visual Quality — Forward+ Vulkan)
-1. Download `Rakesh_Nammurina_Payana_v0.3.0_Windows_x64.zip` from [Releases](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.3.0).
+1. Download `Rakesh_Nammurina_Payana_v0.4.0_Windows_x64.zip` from [Releases](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.4.0).
 2. Extract the entire ZIP folder (keep `.exe` and `.pck` together).
 3. Run `Rakesh_Nammurina_Payana.exe`.
 

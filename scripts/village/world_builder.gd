@@ -648,31 +648,175 @@ func _add_cable(a: Vector3, b: Vector3) -> void:
 	mi.material_override = cm
 	add_child(mi)
 
+func _is_clear_for_tree(x: float, z: float, min_road_d := 5.5) -> bool:
+	# Keep road asphalt clear while letting lush canopies frame BOTH sides tightly!
+	if absf(z - road_center_z(x)) < min_road_d:
+		return false
+	if absf(x - (332.0 + sin(z * 0.014) * 8.0)) < min_road_d:
+		return false
+	if z >= 8.0 and z <= 125.0 and absf(x - (-290.0 + sin(z * 0.04) * 4.0)) < min_road_d * 0.85:
+		return false
+	# Sports ground & village tank
+	if absf(x) < 36.0 and z > 16.0 and z < 66.0:
+		return false
+	if Vector2(x + 280.0, z - 125.0).length() < 30.0:
+		return false
+	# Player spawn, bike & sightline
+	if x > -326.0 and x < -305.0 and z > 6.0 and z < 26.0:
+		return false
+	# Thimmanna's ragi stalks
+	if x > -261.0 and x < -200.0 and z > 32.0 and z < 66.0:
+		return false
+	# Building exclusion boxes (Rakesh House, houses, kirana shops, temples, bus stops, arches, aralikatte)
+	var excl := [
+		[-348.0, -248.0, -12.0, 6.0],    # Siddanahalli north row
+		[-354.0, -296.0, 22.0, 42.0],    # Siddanahalli south row incl. Rakesh House & temple
+		[-273.0, -257.0, 14.0, 30.0],    # Siddanahalli aralikatte
+		[-248.0, -236.0, 4.0, 21.0],     # Siddanahalli welcome arch
+		[287.0, 365.0, -61.0, -16.0],    # Puravara north cluster
+		[304.0, 365.0, -15.0, 35.0],     # Puravara south cluster
+		[253.0, 267.0, -35.0, -17.0],    # Puravara welcome arch
+	]
+	for r in excl:
+		if x > r[0] and x < r[1] and z > r[2] and z < r[3]:
+			return false
+	return true
+
+func _spawn_multimesh_glb(glb_path: String, xforms: Array[Transform3D], alpha_cut := 0.34, tint := Color.WHITE) -> void:
+	if xforms.is_empty():
+		return
+	var ps := _load_glb(glb_path)
+	if not ps:
+		return
+	var tmp := ps.instantiate()
+	var src_mi := _first_mesh_inst(tmp)
+	if src_mi and src_mi.mesh:
+		var mesh_copy := src_mi.mesh.duplicate() as ArrayMesh
+		for si in range(mesh_copy.get_surface_count()):
+			var mt: Material = mesh_copy.surface_get_material(si)
+			if not mt:
+				mt = src_mi.get_active_material(si)
+			if mt is BaseMaterial3D:
+				var mdup := mt.duplicate() as BaseMaterial3D
+				var nm: String = mdup.resource_name.to_lower()
+				if "leaf" in nm or "frond" in nm or "bush" in nm or "grass" in nm:
+					mdup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mdup.alpha_scissor_threshold = alpha_cut
+					mdup.cull_mode = BaseMaterial3D.CULL_DISABLED
+					mdup.roughness = 0.64
+					if tint != Color.WHITE:
+						mdup.albedo_color = tint
+				mesh_copy.surface_set_material(si, mdup)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_copy
+		mm.instance_count = xforms.size()
+		for i in range(xforms.size()):
+			mm.set_instance_transform(i, xforms[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mmi)
+	tmp.queue_free()
+
 func _populate_fields_and_vegetation() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 572175 # Puravara PIN code!
-	var neem_ps := _load_glb("res://assets/environments/tree_neem.glb")
-	var coco_ps := _load_glb("res://assets/environments/tree_coconut.glb")
 	var rock_ps := _load_glb("res://assets/environments/granite_boulder.glb")
-	# Avenue Neem trees shading connecting road + lush Deccan canopy groves
-	for i in range(115):
-		var x := rng.randf_range(-440.0, 460.0)
+	var neem_xf: Array[Transform3D] = []
+	var banyan_xf: Array[Transform3D] = []
+	var coco_xf: Array[Transform3D] = []
+	var bush_xf: Array[Transform3D] = []
+
+	var add_tree := func(kind: int, x: float, z: float, sc_min: float, sc_max: float):
+		var sc := rng.randf_range(sc_min, sc_max)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.08), sc))
+		var xf := Transform3D(basis, Vector3(x, get_height(x, z) - 0.08, z))
+		if kind == 0: neem_xf.append(xf)
+		elif kind == 1: banyan_xf.append(xf)
+		else: coco_xf.append(xf)
+
+	# 1. FULL LUSH AVENUE: Main Siddanahalli <-> Puravara road (BOTH LEFT & RIGHT sides!)
+	var x := -440.0
+	var row_idx := 0
+	while x <= 460.0:
+		for side_v in [-1.0, 1.0]:
+			var side: float = float(side_v)
+			# Inner dense shady canopy row right beside both road shoulders!
+			var tx: float = x + rng.randf_range(-1.8, 1.8)
+			var tz: float = road_center_z(tx) + side * rng.randf_range(6.4, 9.2)
+			if _is_clear_for_tree(tx, tz, 5.8):
+				add_tree.call(0 if ((row_idx + (1 if side > 0.0 else 0)) % 3 != 0) else 1, tx, tz, 0.90, 1.30)
+			# Second row behind avenue: tall Karnataka Coconut Palms + Neem mix!
+			if row_idx % 2 == 0 or rng.randf() < 0.65:
+				var tx2: float = x + rng.randf_range(-3.0, 3.0)
+				var tz2: float = road_center_z(tx2) + side * rng.randf_range(13.2, 22.5)
+				if _is_clear_for_tree(tx2, tz2, 6.0):
+					add_tree.call(2 if rng.randf() < 0.52 else (0 if rng.randf() < 0.6 else 1), tx2, tz2, 0.88, 1.28)
+		x += 8.8
+		row_idx += 1
+
+	# 2. Continuous Roadside Leafy Bushes lining BOTH left & right road edges!
+	var bx := -435.0
+	while bx <= 455.0:
+		for side_v in [-1.0, 1.0]:
+			var side: float = float(side_v)
+			var ux: float = bx + rng.randf_range(-1.2, 1.2)
+			var uz: float = road_center_z(ux) + side * rng.randf_range(4.8, 6.8)
+			if _is_clear_for_tree(ux, uz, 4.4) and rng.randf() < 0.82:
+				var bsc := rng.randf_range(0.85, 1.45)
+				var bb := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(bsc, bsc * rng.randf_range(0.75, 1.15), bsc))
+				bush_xf.append(Transform3D(bb, Vector3(ux, get_height(ux, uz) - 0.05, uz)))
+		bx += 4.2
+
+	# 3. Puravara North-South Primary Road (BOTH West & East sides full of trees + bushes!)
+	var pz_loop := -215.0
+	var pi_row := 0
+	while pz_loop <= 215.0:
+		var rcx := 332.0 + sin(pz_loop * 0.014) * 8.0
+		for side_v in [-1.0, 1.0]:
+			var side: float = float(side_v)
+			var tx: float = rcx + side * rng.randf_range(6.8, 11.8)
+			var tz: float = pz_loop + rng.randf_range(-1.8, 1.8)
+			if _is_clear_for_tree(tx, tz, 5.8):
+				add_tree.call(2 if (pi_row % 3 == 0) else (0 if pi_row % 2 == 0 else 1), tx, tz, 0.88, 1.24)
+			var ubx: float = rcx + side * rng.randf_range(4.8, 6.4)
+			if _is_clear_for_tree(ubx, pz_loop, 4.4) and rng.randf() < 0.72:
+				var bsc2 := rng.randf_range(0.85, 1.35)
+				bush_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * bsc2), Vector3(ubx, get_height(ubx, pz_loop) - 0.05, pz_loop)))
+		pz_loop += 10.0
+		pi_row += 1
+
+	# 4. Siddanahalli South Lane (heading past Aralikatte to village tank!)
+	var sz_loop := 26.0
+	while sz_loop <= 118.0:
+		var lx := -290.0 + sin(sz_loop * 0.04) * 4.0
+		for side_v in [-1.0, 1.0]:
+			var side: float = float(side_v)
+			var tx: float = lx + side * rng.randf_range(5.8, 10.2)
+			if _is_clear_for_tree(tx, sz_loop, 5.2):
+				add_tree.call(2 if rng.randf() < 0.55 else 0, tx, sz_loop, 0.85, 1.22)
+		sz_loop += 11.0
+
+	# 5. Lush Outer Rural Groves framing fields & distant Madhugiri hills!
+	for i in range(180):
+		var gx := rng.randf_range(-445.0, 465.0)
 		var side := -1.0 if (i % 2 == 0) else 1.0
-		var z := road_center_z(x) + side * rng.randf_range(6.8, 72.0)
-		if absf(x) < 38.0 and z > 14.0 and z < 66.0: continue # keep sports ground open!
-		if Vector2(x + 280.0, z - 125.0).length() < 32.0: continue
-		var ps := coco_ps if (rng.randf() < 0.32) else neem_ps
-		var t := ps.instantiate() as Node3D
-		t.position = Vector3(x, get_height(x, z), z)
-		t.rotation_degrees.y = rng.randf_range(0, 360)
-		var sc := rng.randf_range(0.82, 1.32)
-		t.scale = Vector3(sc, sc, sc)
-		add_child(t)
+		var gz := road_center_z(gx) + side * rng.randf_range(26.0, 108.0)
+		if _is_clear_for_tree(gx, gz, 6.5):
+			add_tree.call(2 if rng.randf() < 0.34 else (0 if rng.randf() < 0.6 else 1), gx, gz, 0.88, 1.38)
+
+	_spawn_multimesh_glb("res://assets/environments/tree_neem_lush.glb", neem_xf, 0.34, Color(1.0, 1.0, 1.0))
+	_spawn_multimesh_glb("res://assets/environments/tree_banyan_shady.glb", banyan_xf, 0.34, Color(0.76, 0.90, 0.72))
+	_spawn_multimesh_glb("res://assets/environments/tree_coconut_lush.glb", coco_xf, 0.32, Color(1.0, 1.0, 1.0))
+	_spawn_multimesh_glb("res://assets/environments/roadside_bush.glb", bush_xf, 0.36, Color(0.95, 1.0, 0.90))
+	print("VEG INSTANCED: neem=", neem_xf.size(), " banyan=", banyan_xf.size(), " coco=", coco_xf.size(), " bush=", bush_xf.size())
+
 	# Iconic Madhugiri granite boulders around rocky outskirts
 	for i in range(28):
-		var x := rng.randf_range(-460.0, 470.0)
-		var z := (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(58.0, 210.0)
+		var rx := rng.randf_range(-460.0, 470.0)
+		var rz := (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(58.0, 210.0)
 		var r := rock_ps.instantiate() as Node3D
-		r.position = Vector3(x, get_height(x, z) - 0.15, z)
+		r.position = Vector3(rx, get_height(rx, rz) - 0.15, rz)
 		r.rotation_degrees.y = rng.randf_range(0, 360)
 		var sc := rng.randf_range(0.9, 3.2)
 		r.scale = Vector3(sc, sc * rng.randf_range(0.7, 1.3), sc)
