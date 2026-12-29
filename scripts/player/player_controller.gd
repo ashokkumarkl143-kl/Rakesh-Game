@@ -29,6 +29,7 @@ var landing_timer := 0.0
 var interact_timer := 0.0
 var footstep_timer := 0.0
 var talk_mode := false
+var sitting_mode := false
 
 # Mobile / Touch inputs driven by hud_controller.gd virtual controls
 var touch_move := Vector2.ZERO
@@ -287,6 +288,9 @@ func _physics_process(delta: float) -> void:
 	if controls_locked:
 		velocity.x = move_toward(velocity.x, 0.0, DECEL * delta)
 		velocity.z = move_toward(velocity.z, 0.0, DECEL * delta)
+		if sitting_mode:
+			_play_anim("Sit", 0.18)
+			return
 		if not is_on_floor(): velocity.y -= GRAVITY * delta
 		move_and_slide()
 		if talk_mode: _play_anim("Talk", 0.2)

@@ -114,7 +114,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":14538420,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":16481448,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -218,6 +218,35 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 }());
 		</script>
-	</body>
+	
+<div id="rakesh-tv-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(10,8,6,0.92);flex-direction:column;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;">
+  <div style="width:100%;max-width:960px;background:#1a1310;border:2px solid #e8c362;border-radius:12px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,0.85);">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#3a1418;color:#ffeab0;font-family:sans-serif;font-weight:bold;font-size:16px;">
+      <span id="rakesh-tv-title">ರಾಕೇಶ್ ಮನೆ – ಸ್ಮಾರ್ಟ್ ಟಿವಿ</span>
+      <button onclick="window.rakeshStopTV()" style="background:#e8c362;color:#1a100c;border:none;border-radius:6px;padding:6px 14px;font-weight:bold;font-size:14px;cursor:pointer;">ಮುಚ್ಚಿ ✕</button>
+    </div>
+    <video id="rakesh-tv-video" controls playsinline style="width:100%;max-height:74vh;background:#000;display:block;"></video>
+  </div>
+</div>
+<script>
+window.rakeshPlayTV = function(src, title) {
+  var ov = document.getElementById('rakesh-tv-overlay');
+  var vid = document.getElementById('rakesh-tv-video');
+  var ttl = document.getElementById('rakesh-tv-title');
+  if (!ov || !vid) return;
+  ttl.textContent = title || 'ರಾಕೇಶ್ ಮನೆ – ಸ್ಮಾರ್ಟ್ ಟಿವಿ';
+  vid.src = src;
+  ov.style.display = 'flex';
+  if (document.pointerLockElement) { document.exitPointerLock(); }
+  vid.play().catch(function(){});
+};
+window.rakeshStopTV = function() {
+  var ov = document.getElementById('rakesh-tv-overlay');
+  var vid = document.getElementById('rakesh-tv-video');
+  if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
+  if (ov) { ov.style.display = 'none'; }
+};
+</script>
+</body>
 </html>
 

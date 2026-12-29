@@ -25,6 +25,12 @@ var m_per_lat := 110640.0
 var m_per_lon := 108156.0
 var celebration_banner_node: Node3D = null
 var puravara_triggered := false
+var rakesh_house: Node3D = null
+var street_lamps: Array[OmniLight3D] = []
+var street_bulbs: Array[StandardMaterial3D] = []
+var tank_water_mat: ShaderMaterial = null
+var tank_mirror_vp: SubViewport = null
+var tank_mirror_cam: Camera3D = null
 
 # Cached assets
 var scene_cache: Dictionary = {}
@@ -140,12 +146,30 @@ func _setup_atmosphere() -> void:
 	e.sky = sky
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.05
+	# Image-Based Lighting (IBL) from live ProceduralSky radiance!
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.ssao_enabled = true
 	e.ssao_radius = 1.2
 	e.ssao_intensity = 1.35
+	# HDR Bloom around emissive lamps, TV screen, diya, and sunlit highlights!
 	e.glow_enabled = true
-	e.glow_intensity = 0.25
-	e.glow_bloom = 0.08
+	e.glow_hdr_threshold = 0.95
+	e.glow_intensity = 0.36
+	e.glow_bloom = 0.14
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# Cinematic Color Grading (warm Karnataka film LUT + contrast/saturation calibration!)
+	e.adjustment_enabled = true
+	e.adjustment_brightness = 1.0
+	e.adjustment_contrast = 1.08
+	e.adjustment_saturation = 1.10
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.03, 0.02, 0.04), Color(0.52, 0.49, 0.44), Color(1.0, 0.97, 0.90)])
+	grad.offsets = PackedFloat32Array([0.0, 0.50, 1.0])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	gtex.width = 64
+	e.adjustment_color_correction = gtex
 	e.fog_enabled = true
 	e.fog_density = 0.0014
 	e.fog_aerial_perspective = 0.65
@@ -214,6 +238,19 @@ func apply_time_of_day(tod: int) -> void:
 			e.ambient_light_energy *= 0.75
 	else:
 		e.tonemap_exposure = 1.05
+	# Per-time-of-day Color Grading mood!
+	match tod:
+		0: e.adjustment_contrast = 1.08; e.adjustment_saturation = 1.12; e.adjustment_brightness = 1.00
+		1: e.adjustment_contrast = 1.10; e.adjustment_saturation = 1.06; e.adjustment_brightness = 0.98
+		2: e.adjustment_contrast = 1.14; e.adjustment_saturation = 1.20; e.adjustment_brightness = 0.98
+		3: e.adjustment_contrast = 1.12; e.adjustment_saturation = 0.92; e.adjustment_brightness = 1.04
+	# Update emissive village street lamps & temple diya + Rakesh House porch bulb
+	for l in street_lamps:
+		l.light_energy = 4.6 if tod == 3 else (2.4 if tod == 2 else 0.0)
+	for bm in street_bulbs:
+		bm.emission_energy_multiplier = 4.5 if tod == 3 else (2.8 if tod == 2 else 0.2)
+	if rakesh_house and rakesh_house.has_method("update_time_of_day"):
+		rakesh_house.update_time_of_day(tod)
 
 func _setup_terrain_and_roads() -> void:
 	# Continuous 1280m x 880m Terrain Mesh with red laterite Tumakuru soil & real elevation!
@@ -428,8 +465,30 @@ func _build_siddanahalli() -> void:
 	add_child(shop_lbl)
 
 	_place_building("res://assets/buildings/house_mangalore_ochre.glb", -346, 30, 180)
-	_place_building("res://assets/buildings/house_rcc_cream.glb", -322, 32, 180)
+	# Rakesh's House (ರಾಕೇಶ್ ಮನೆ) — walkable living room w/ sofa, desk, remote & Smart TV right facing spawn!
+	rakesh_house = Node3D.new()
+	rakesh_house.name = "RakeshHouse"
+	rakesh_house.set_script(load("res://scripts/village/rakesh_house_controller.gd"))
+	rakesh_house.position = Vector3(-322.0, get_height(-322.0, 31.0), 31.0)
+	rakesh_house.rotation_degrees.y = 180.0
+	add_child(rakesh_house)
 	_place_building("res://assets/buildings/village_temple_shrine.glb", -304, 34, 180, true, Vector3(6.4, 6.2, 7.6))
+	# Glowing Temple Brass Diya Oil Lamp (emissive + warm point light!)
+	var diya_l := OmniLight3D.new()
+	diya_l.position = Vector3(-304.0, get_height(-304.0, 31.0) + 1.4, 30.8)
+	diya_l.light_color = Color(1.0, 0.72, 0.30); diya_l.light_energy = 1.8; diya_l.omni_range = 6.5
+	add_child(diya_l)
+	var diya_m := MeshInstance3D.new(); var dsm := SphereMesh.new(); dsm.radius = 0.08; dsm.height = 0.14
+	diya_m.mesh = dsm; diya_m.position = diya_l.position
+	var dmat := StandardMaterial3D.new(); dmat.albedo_color = Color(1.0, 0.85, 0.40)
+	dmat.emission_enabled = true; dmat.emission = Color(1.0, 0.65, 0.20); dmat.emission_energy_multiplier = 4.2
+	diya_m.material_override = dmat; add_child(diya_m)
+	# Outdoor ReflectionProbe in Siddanahalli main square for realistic sky/building IBL!
+	var sid_rp := ReflectionProbe.new()
+	sid_rp.position = Vector3(-316.0, get_height(-316.0, 14.0) + 4.0, 14.0)
+	sid_rp.size = Vector3(58.0, 18.0, 52.0)
+	sid_rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(sid_rp)
 	_place_building("res://assets/buildings/bus_stop_shelter.glb", -254, 1, 0, true, Vector3(4.6, 3.0, 2.4))
 	# Aralikatte sacred peepal platform
 	_place_building("res://assets/buildings/aralikatte_platform.glb", -265, 22, 0, true, Vector3(6.2, 1.1, 6.2))
@@ -500,31 +559,80 @@ func _build_sports_ground() -> void:
 	add_child(marker)
 
 func _build_village_tank() -> void:
+	# Realistic Planar Reflection / Fresnel Animated Water Surface on Village Tank (ಗ್ರಾಮದ ಕೆರೆ)!
 	var water := MeshInstance3D.new()
-	var pm := PlaneMesh.new(); pm.size = Vector2(56, 44)
+	var pm := PlaneMesh.new(); pm.size = Vector2(58, 46); pm.subdivide_width = 24; pm.subdivide_depth = 24
 	water.mesh = pm
-	water.position = Vector3(-280, get_height(-280, 125) + 1.05, 125)
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.11, 0.25, 0.30, 0.88)
-	wm.roughness = 0.08
-	wm.metallic = 0.15
-	water.material_override = wm
+	var wy := get_height(-280, 125) + 1.05
+	water.position = Vector3(-280, wy, 125)
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode specular_schlick_ggx, cull_back;
+uniform sampler2D refl_tex : hint_default_black;
+uniform float use_planar = 0.0;
+uniform vec4 shallow_col : source_color = vec4(0.08, 0.24, 0.26, 0.88);
+uniform vec4 sky_col : source_color = vec4(0.46, 0.66, 0.82, 1.0);
+void fragment() {
+	float w1 = sin(UV.x * 28.0 + TIME * 1.15) * cos(UV.y * 22.0 + TIME * 0.85);
+	float w2 = sin(UV.x * 46.0 - TIME * 1.45 + UV.y * 31.0);
+	vec2 rip = vec2(w1, w2) * 0.015;
+	NORMAL = normalize(vec3(w1 * 0.08, 1.0, w2 * 0.08));
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	vec3 rcol = sky_col.rgb;
+	if (use_planar > 0.5) {
+		rcol = texture(refl_tex, clamp(SCREEN_UV * vec2(1.0, -1.0) + vec2(0.0, 1.0) + rip, 0.02, 0.98)).rgb;
+	}
+	ALBEDO = mix(shallow_col.rgb, rcol, clamp(0.28 + fres * 0.72, 0.0, 0.94));
+	ROUGHNESS = 0.04;
+	METALLIC = 0.22;
+	SPECULAR = 0.95;
+}
+"""
+	tank_water_mat = ShaderMaterial.new()
+	tank_water_mat.shader = sh
+	if not OS.has_feature("web"):
+		# Desktop Forward+: live planar reflection SubViewport camera!
+		tank_mirror_vp = SubViewport.new()
+		tank_mirror_vp.size = Vector2i(512, 288)
+		tank_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(tank_mirror_vp)
+		tank_mirror_cam = Camera3D.new()
+		tank_mirror_cam.fov = 60.0; tank_mirror_cam.far = 900.0
+		tank_mirror_vp.add_child(tank_mirror_cam)
+		tank_water_mat.set_shader_parameter("refl_tex", tank_mirror_vp.get_texture())
+		tank_water_mat.set_shader_parameter("use_planar", 1.0)
+	water.material_override = tank_water_mat
 	add_child(water)
 
 func _build_power_line() -> void:
-	# Classic Karnataka concrete BESCOM poles & sagging overhead cables along connecting road!
+	# Classic Karnataka concrete BESCOM poles, sagging overhead cables & emissive LED street lamps!
 	var prev_top := Vector3.ZERO
 	var has_prev := false
+	var lamp_mat_pole := StandardMaterial3D.new(); lamp_mat_pole.albedo_color = Color(0.25, 0.26, 0.28); lamp_mat_pole.metallic = 0.7; lamp_mat_pole.roughness = 0.45
 	for i in range(18):
 		var x := -350.0 + i * 42.0
 		var z := road_center_z(x) - 5.2
-		var p := _place_building("res://assets/environments/electric_pole.glb", x, z, 90, true, Vector3(0.4, 8.6, 0.4))
+		_place_building("res://assets/environments/electric_pole.glb", x, z, 90, true, Vector3(0.4, 8.6, 0.4))
 		var top := Vector3(x, get_height(x, z) + 8.15, z)
 		if has_prev:
 			for off in [-0.72, 0.0, 0.72]:
 				_add_cable(prev_top + Vector3(0, 0, off), top + Vector3(0, 0, off))
 		prev_top = top
 		has_prev = true
+		# Add glowing warm village street lamps on key poles along Siddanahalli -> Puravara!
+		if i in [0, 1, 2, 7, 13, 16]:
+			var arm := MeshInstance3D.new(); var ab := BoxMesh.new(); ab.size = Vector3(0.10, 0.08, 1.45)
+			arm.mesh = ab; arm.position = Vector3(x, get_height(x, z) + 6.45, z + 0.70); arm.material_override = lamp_mat_pole
+			add_child(arm)
+			var bulb := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(0.24, 0.10, 0.42)
+			bulb.mesh = bb; bulb.position = Vector3(x, get_height(x, z) + 6.38, z + 1.38)
+			var bm := StandardMaterial3D.new(); bm.albedo_color = Color(1.0, 0.90, 0.65)
+			bm.emission_enabled = true; bm.emission = Color(1.0, 0.80, 0.42); bm.emission_energy_multiplier = 0.2
+			bulb.material_override = bm; add_child(bulb); street_bulbs.append(bm)
+			var ol := OmniLight3D.new(); ol.position = Vector3(x, get_height(x, z) + 6.15, z + 1.38)
+			ol.light_color = Color(1.0, 0.82, 0.48); ol.light_energy = 0.0; ol.omni_range = 16.0
+			add_child(ol); street_lamps.append(ol)
 
 func _add_cable(a: Vector3, b: Vector3) -> void:
 	var im := ImmediateMesh.new()
@@ -597,6 +705,63 @@ func _populate_fields_and_vegetation() -> void:
 			add_child(mmi)
 		tmp.queue_free()
 
+	# Procedural Instancing #2: Roadside Pebbles / Deccan Gravel Stones (450 instances, 1 draw call!)
+	var peb_mm := MultiMesh.new(); peb_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var peb_m := SphereMesh.new(); peb_m.radius = 0.14; peb_m.height = 0.14; peb_m.radial_segments = 6; peb_m.rings = 3
+	var peb_mat := StandardMaterial3D.new(); peb_mat.albedo_color = Color(0.46, 0.40, 0.36); peb_mat.roughness = 0.92
+	peb_m.material = peb_mat; peb_mm.mesh = peb_m; peb_mm.instance_count = 450
+	for i in range(450):
+		var px := rng.randf_range(-420, 440)
+		var pz := road_center_z(px) + (-1.0 if i % 2 == 0 else 1.0) * rng.randf_range(3.9, 6.2)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.35, 0.75), rng.randf_range(0.6, 1.8)))
+		peb_mm.set_instance_transform(i, Transform3D(b, Vector3(px, get_height(px, pz) + 0.02, pz)))
+	var peb_i := MultiMeshInstance3D.new(); peb_i.multimesh = peb_mm; add_child(peb_i)
+
+	# Procedural Instancing #3: Rural Marigold / Wildflower Clusters (320 instances, 1 draw call!)
+	var fl_mm := MultiMesh.new(); fl_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var fl_m := SphereMesh.new(); fl_m.radius = 0.09; fl_m.height = 0.10; fl_m.radial_segments = 5; fl_m.rings = 2
+	var fl_mat := StandardMaterial3D.new(); fl_mat.albedo_color = Color(0.95, 0.72, 0.14); fl_mat.roughness = 0.85
+	fl_m.material = fl_mat; fl_mm.mesh = fl_m; fl_mm.instance_count = 320
+	for i in range(320):
+		var fx := rng.randf_range(-400, 420)
+		var fz := road_center_z(fx) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(6.8, 48.0)
+		var b := Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.8, 1.7))
+		fl_mm.set_instance_transform(i, Transform3D(b, Vector3(fx, get_height(fx, fz) + 0.22, fz)))
+	var fl_i := MultiMeshInstance3D.new(); fl_i.multimesh = fl_mm; add_child(fl_i)
+
+	# Procedural Instancing #4: Thimmanna's Ragi Crop Stalk Rows (720 stalks, 1 draw call!)
+	var cr_mm := MultiMesh.new(); cr_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cr_m := CylinderMesh.new(); cr_m.top_radius = 0.03; cr_m.bottom_radius = 0.045; cr_m.height = 0.95; cr_m.radial_segments = 5
+	var cr_mat := StandardMaterial3D.new(); cr_mat.albedo_color = Color(0.28, 0.42, 0.16); cr_mat.roughness = 0.88
+	cr_m.material = cr_mat; cr_mm.mesh = cr_m; cr_mm.instance_count = 720
+	var ci := 0
+	for row in range(18):
+		for col in range(40):
+			var cx := -258.0 + col * 1.4 + rng.randf_range(-0.15, 0.15)
+			var cz := 34.0 + row * 1.7 + rng.randf_range(-0.12, 0.12)
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, rng.randf_range(0.82, 1.22), 1.0))
+			cr_mm.set_instance_transform(ci, Transform3D(b, Vector3(cx, get_height(cx, cz) + 0.45, cz)))
+			ci += 1
+	var cr_i := MultiMeshInstance3D.new(); cr_i.multimesh = cr_mm; add_child(cr_i)
+
+	# GPU Particles: Golden Sunlit Village Dust Motes & Drifting Neem Leaves!
+	var dust := GPUParticles3D.new()
+	dust.position = Vector3(-312.0, get_height(-312.0, 18.0) + 3.0, 18.0)
+	dust.amount = 90; dust.lifetime = 8.0
+	var dm_p := ParticleProcessMaterial.new()
+	dm_p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	dm_p.emission_box_extents = Vector3(28.0, 3.5, 22.0)
+	dm_p.gravity = Vector3(0.0, -0.04, 0.0)
+	dm_p.initial_velocity_min = 0.25; dm_p.initial_velocity_max = 0.65
+	dm_p.direction = Vector3(1.0, 0.1, 0.25)
+	dm_p.color = Color(1.0, 0.90, 0.65, 0.42)
+	dust.process_material = dm_p
+	var dq := QuadMesh.new(); dq.size = Vector2(0.08, 0.08)
+	var dqm := StandardMaterial3D.new(); dqm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dqm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; dqm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dqm.albedo_color = Color(1.0, 0.92, 0.70, 0.55); dq.material = dqm
+	dust.draw_pass_1 = dq; add_child(dust)
+
 func _first_mesh_inst(n: Node) -> MeshInstance3D:
 	if n is MeshInstance3D: return n
 	for c in n.get_children():
@@ -668,6 +833,8 @@ func _setup_hud_and_audio() -> void:
 	hud.set_script(load("res://scripts/ui/hud_controller.gd"))
 	add_child(hud)
 	hud.bind_player(player)
+	if rakesh_house and hud.has_method("bind_house"):
+		hud.bind_house(rakesh_house)
 	hud.time_of_day_changed.connect(apply_time_of_day)
 
 	ambience_day = _mk_loop("res://assets/audio/ambience_day.wav", -12.0)
@@ -696,6 +863,14 @@ func _process(delta: float) -> void:
 		var cx := float(b.get_meta("cx"))
 		b.position = Vector3(cx + cos(t + ph) * rad, h + sin(t * 2.5 + ph) * 2.2, sin(t + ph) * rad * 0.7)
 		b.rotation.y = -(t + ph)
+	# Update planar reflection mirror camera for Village Tank (Desktop Forward+)
+	if tank_mirror_cam and player and player.is_inside_tree():
+		var active_cam := get_viewport().get_camera_3d()
+		if active_cam and active_cam != tank_mirror_cam:
+			var wy := get_height(-280, 125) + 1.05
+			var cp := active_cam.global_position
+			tank_mirror_cam.global_position = Vector3(cp.x, wy - (cp.y - wy), cp.z)
+			tank_mirror_cam.global_rotation = Vector3(-active_cam.global_rotation.x, active_cam.global_rotation.y, 0.0)
 	# Auto-trigger Mission 3 arrival when player enters Puravara!
 	if not puravara_triggered and player and player.is_inside_tree() and player.global_position.x > 255.0 and GameState.current_mission_idx >= 2:
 		puravara_triggered = true

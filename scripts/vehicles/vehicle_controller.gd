@@ -18,6 +18,8 @@ var interact_area: Area3D
 var cam_yaw := 0.0
 var cam_pitch := -0.18
 var bike_mesh_root: Node3D = null
+var dust_particles: GPUParticles3D = null
+var headlight_spot: SpotLight3D = null
 
 func _ready() -> void:
 	collision_layer = 4
@@ -88,6 +90,43 @@ func _ready() -> void:
 			engine_sfx.stream = s
 	engine_sfx.volume_db = -14.0
 	add_child(engine_sfx)
+
+	# GPU Exhaust Smoke & Rear Tire Dust Trail Particles!
+	dust_particles = GPUParticles3D.new()
+	dust_particles.position = Vector3(0.0, 0.22, -0.82)
+	dust_particles.amount = 36
+	dust_particles.lifetime = 0.85
+	dust_particles.emitting = false
+	var dpm := ParticleProcessMaterial.new()
+	dpm.direction = Vector3(0.0, 0.35, -1.0)
+	dpm.spread = 28.0
+	dpm.initial_velocity_min = 0.6
+	dpm.initial_velocity_max = 1.6
+	dpm.gravity = Vector3(0.0, 0.35, 0.0)
+	dpm.scale_min = 0.14
+	dpm.scale_max = 0.38
+	dpm.color = Color(0.76, 0.62, 0.48, 0.42)
+	dust_particles.process_material = dpm
+	var dqm := QuadMesh.new(); dqm.size = Vector2(0.55, 0.55)
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.albedo_color = Color(0.80, 0.68, 0.54, 0.36)
+	dqm.material = dmat
+	dust_particles.draw_pass_1 = dqm
+	add_child(dust_particles)
+
+	# Emissive Motorcycle Headlight Beam (lights road ahead at Evening/Night!)
+	headlight_spot = SpotLight3D.new()
+	headlight_spot.position = Vector3(0.0, 0.90, 0.68)
+	headlight_spot.rotation_degrees = Vector3(-12, 180, 0)
+	headlight_spot.light_color = Color(1.0, 0.94, 0.78)
+	headlight_spot.light_energy = 3.2
+	headlight_spot.spot_range = 24.0
+	headlight_spot.spot_angle = 36.0
+	headlight_spot.visible = false
+	add_child(headlight_spot)
 
 func _find_node(n: Node, part: String) -> Node3D:
 	if n is Node3D and n.name == part:
@@ -184,3 +223,8 @@ func _physics_process(delta: float) -> void:
 	if wheel_r: wheel_r.rotate_x(spin)
 	if engine_sfx:
 		engine_sfx.pitch_scale = lerpf(0.85, 2.25, absf(speed) / max_speed)
+	if dust_particles:
+		dust_particles.emitting = absf(speed) > 1.8
+	if headlight_spot:
+		var tod := int(SaveManager.settings.get("time_of_day", 0))
+		headlight_spot.visible = (tod >= 2)

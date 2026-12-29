@@ -49,6 +49,27 @@ var touch_override_used := false
 var active_prompt_nonempty := false
 var in_vehicle_ui := false
 
+# Bike Ride MP3 Music Player + Rakesh House Smart TV Menu + Motion Blur Shader!
+var house_ref: Node3D = null
+var song_panel: PanelContainer
+var song_player: AudioStreamPlayer
+var song_idx := 0
+var song_playing := false
+var song_status_lbl: Label
+var song_play_btn: Button
+var songs := [
+	["ಹೊಸ ಹಾದಿಯ ಕನಸು", "res://assets/audio/songs/hosa_haadiya_kanasu.mp3"],
+	["ಮನೆ ದೀಪ", "res://assets/audio/songs/mane_deepa.mp3"],
+	["ಬಡಕನಹಳ್ಳಿ ಸಿದ್ದನಹಳ್ಳಿ", "res://assets/audio/songs/badaknaali_siddhanaali.mp3"],
+]
+var tv_panel: PanelContainer
+var tv_status_lbl: Label
+var tv_btn_v1: Button
+var tv_btn_v2: Button
+var tv_btn_stand: Button
+var blur_rect: ColorRect
+var blur_mat: ShaderMaterial
+
 signal time_of_day_changed(tod: int)
 
 func _ready() -> void:
@@ -198,6 +219,12 @@ func _ready() -> void:
 	_build_pause_panel(root)
 	# 10. Victory Celebration Screen
 	_build_victory_panel(root)
+	# 11. Velocity-based Motion Blur Speed Shader (subtle radial smear at sprint / high bike speed!)
+	_build_motion_blur(root)
+	# 12. Bike Ride MP3 Song Popup Player (auto-pops when riding motorcycle!)
+	_build_song_player(root)
+	# 13. Rakesh's House Smart TV Video Menu (Village Story & Horror Story!)
+	_build_tv_menu(root)
 
 	GameState.state_changed.connect(_refresh_mission_ui)
 	GameState.dialogue_requested.connect(_open_dialogue)
@@ -244,6 +271,8 @@ func _build_touch_controls(root: Control) -> void:
 	btn_interact.pressed.connect(func():
 		if is_dlg_open:
 			_advance_dialogue()
+		elif house_ref and house_ref.is_sitting_on_sofa:
+			_open_tv_menu(house_ref.has_remote)
 		elif player_ref:
 			player_ref.trigger_interact()
 	)
@@ -341,10 +370,187 @@ func bind_player(p: Node3D) -> void:
 			btn_run.visible = not on_bike
 		if btn_interact:
 			btn_interact.text = I18n.t("hud.touch_exit_bike", "ಇಳಿಯಿರಿ") if on_bike else I18n.t("hud.touch_interact", "ಬಳಕೆ")
+		if song_panel:
+			song_panel.visible = on_bike
+			if not on_bike:
+				_stop_song()
 		_refresh_interact_glow()
 	)
 	if p.is_touch_device:
 		_set_touch_ui(true)
+
+func bind_house(h: Node3D) -> void:
+	house_ref = h
+	h.tv_menu_requested.connect(_open_tv_menu)
+	h.video_state_changed.connect(func(title_kn, playing):
+		if tv_status_lbl:
+			tv_status_lbl.text = (I18n.t("hud.tv_playing") + " " + title_kn) if playing else ""
+	)
+
+func _build_motion_blur(root: Control) -> void:
+	blur_rect = ColorRect.new()
+	blur_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	blur_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform float strength = 0.0;
+void fragment() {
+	if (strength <= 0.001) {
+		COLOR = texture(screen_tex, SCREEN_UV);
+	} else {
+		vec2 dir = (SCREEN_UV - vec2(0.5)) * strength * 0.018;
+		vec4 col = vec4(0.0);
+		for (int i = 0; i < 6; i++) {
+			col += texture(screen_tex, clamp(SCREEN_UV - dir * float(i), vec2(0.0), vec2(1.0)));
+		}
+		COLOR = col / 6.0;
+	}
+}
+"""
+	blur_mat = ShaderMaterial.new(); blur_mat.shader = sh
+	blur_mat.set_shader_parameter("strength", 0.0)
+	blur_rect.material = blur_mat
+	blur_rect.visible = false
+	# Place behind HUD UI panels so text stays razor sharp!
+	root.add_child(blur_rect)
+	root.move_child(blur_rect, 0)
+
+func _build_song_player(root: Control) -> void:
+	song_player = AudioStreamPlayer.new()
+	song_player.volume_db = -2.0
+	song_player.finished.connect(func():
+		song_idx = (song_idx + 1) % songs.size()
+		_play_song(song_idx)
+	)
+	add_child(song_player)
+
+	song_panel = PanelContainer.new()
+	song_panel.visible = false
+	song_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	song_panel.offset_left = 16; song_panel.offset_right = 306
+	song_panel.offset_top = 172; song_panel.offset_bottom = 350
+	song_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.12, 0.06, 0.07, 0.88), Color(0.95, 0.78, 0.36, 0.90)))
+	root.add_child(song_panel)
+
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); song_panel.add_child(vb)
+	var hdr := HBoxContainer.new(); vb.add_child(hdr)
+	var title := _mk_lbl(I18n.t("hud.songs_title", "ಬೈಕ್ ಹಾಡುಗಳು (MP3)"), 16, true, Color(1.0, 0.88, 0.50))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title)
+	var b_hide := _mk_small_btn("×")
+	b_hide.custom_minimum_size = Vector2(36, 28)
+	b_hide.pressed.connect(func(): song_panel.visible = false)
+	hdr.add_child(b_hide)
+
+	for i in range(songs.size()):
+		var sb := _mk_small_btn(str(i + 1) + ". " + songs[i][0])
+		sb.custom_minimum_size = Vector2(256, 30)
+		var idx := i
+		sb.pressed.connect(func(): _play_song(idx))
+		vb.add_child(sb)
+
+	var ctrl := HBoxContainer.new(); ctrl.alignment = BoxContainer.ALIGNMENT_CENTER; ctrl.add_theme_constant_override("separation", 8)
+	vb.add_child(ctrl)
+	song_play_btn = _mk_small_btn(I18n.t("hud.song_play", "ಪ್ಲೇ"))
+	song_play_btn.pressed.connect(func():
+		if song_player.playing:
+			song_player.stream_paused = not song_player.stream_paused
+			song_play_btn.text = I18n.t("hud.song_play") if song_player.stream_paused else I18n.t("hud.song_pause")
+		else:
+			_play_song(song_idx)
+	)
+	ctrl.add_child(song_play_btn)
+	var b_stop := _mk_small_btn(I18n.t("hud.song_stop", "ನಿಲ್ಲಿಸಿ"))
+	b_stop.pressed.connect(_stop_song)
+	ctrl.add_child(b_stop)
+	song_status_lbl = _mk_lbl("", 12, false, Color(0.92, 0.88, 0.72))
+	song_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(song_status_lbl)
+
+func _play_song(idx: int) -> void:
+	song_idx = idx
+	var p: String = songs[idx][1]
+	if ResourceLoader.exists(p):
+		var s := load(p) as AudioStream
+		if s:
+			song_player.stream = s
+			song_player.stream_paused = false
+			song_player.play()
+			song_playing = true
+			if song_play_btn: song_play_btn.text = I18n.t("hud.song_pause", "ವಿರಾಮ")
+			if song_status_lbl: song_status_lbl.text = songs[idx][0]
+
+func _stop_song() -> void:
+	if song_player: song_player.stop()
+	song_playing = false
+	if song_play_btn: song_play_btn.text = I18n.t("hud.song_play", "ಪ್ಲೇ")
+	if song_status_lbl: song_status_lbl.text = ""
+
+func _build_tv_menu(root: Control) -> void:
+	tv_panel = PanelContainer.new()
+	tv_panel.visible = false
+	tv_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	tv_panel.offset_left = -245; tv_panel.offset_right = 245
+	tv_panel.offset_top = -185; tv_panel.offset_bottom = 185
+	tv_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.06, 0.05, 0.08, 0.94), Color(0.95, 0.78, 0.38, 0.92)))
+	root.add_child(tv_panel)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); tv_panel.add_child(vb)
+	var hdr := _mk_lbl(I18n.t("hud.tv_title", "ರಾಕೇಶ್ ಮನೆ – ಸ್ಮಾರ್ಟ್ ಟಿವಿ"), 21, true, Color(1.0, 0.88, 0.50))
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(hdr)
+	tv_status_lbl = _mk_lbl("", 13, false, Color(0.55, 0.95, 0.65))
+	tv_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(tv_status_lbl)
+
+	tv_btn_v1 = _mk_btn(I18n.t("hud.tv_video_1", "ಗ್ರಾಮದ ಕಥೆ (Village Story)"), true)
+	tv_btn_v1.pressed.connect(func():
+		if house_ref: house_ref.play_video("village_story")
+		tv_panel.visible = false
+	)
+	vb.add_child(tv_btn_v1)
+
+	tv_btn_v2 = _mk_btn(I18n.t("hud.tv_video_2", "ಭಯಾನಕ ಕಥೆ (Horror Story)"), false)
+	tv_btn_v2.pressed.connect(func():
+		if house_ref: house_ref.play_video("horror_story")
+		tv_panel.visible = false
+	)
+	vb.add_child(tv_btn_v2)
+
+	var b_vstop := _mk_btn(I18n.t("hud.tv_stop", "ವೀಡಿಯೊ ನಿಲ್ಲಿಸಿ"))
+	b_vstop.pressed.connect(func():
+		if house_ref: house_ref.stop_video()
+	)
+	vb.add_child(b_vstop)
+
+	tv_btn_stand = _mk_btn(I18n.t("hud.sofa_stand", "ಸೋಫಾದಿಂದ ಏಳಿ"))
+	tv_btn_stand.pressed.connect(func():
+		tv_panel.visible = false
+		if house_ref:
+			house_ref.stop_video()
+			house_ref.stand_up_from_sofa()
+		if not touch_enabled: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	)
+	vb.add_child(tv_btn_stand)
+
+	var b_tclose := _mk_small_btn(I18n.t("hud.tv_close", "ಮುಚ್ಚಿ"))
+	b_tclose.pressed.connect(func():
+		tv_panel.visible = false
+		if not touch_enabled and (not house_ref or not house_ref.is_sitting_on_sofa):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	)
+	vb.add_child(b_tclose)
+
+func _open_tv_menu(has_rem: bool) -> void:
+	if not tv_panel: return
+	if not has_rem and tv_status_lbl:
+		tv_status_lbl.text = I18n.t("hud.tv_need_remote", "ಮೊದಲು ಮೇಜಿನ ಮೇಲಿರುವ ರಿಮೋಟ್ ತೆಗೆದುಕೊಳ್ಳಿ!")
+	if tv_btn_v1: tv_btn_v1.disabled = not has_rem
+	if tv_btn_v2: tv_btn_v2.disabled = not has_rem
+	if tv_btn_stand: tv_btn_stand.visible = (house_ref != null and house_ref.is_sitting_on_sofa)
+	tv_panel.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _refresh_interact_glow() -> void:
 	if not btn_interact: return
@@ -592,6 +798,10 @@ func _input(event: InputEvent) -> void:
 			_advance_dialogue()
 			get_viewport().set_input_as_handled()
 		return
+	if house_ref and house_ref.is_sitting_on_sofa and not tv_panel.visible and event.is_action_pressed("interact"):
+		_open_tv_menu(house_ref.has_remote)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("toggle_map") and not is_paused:
 		_toggle_map()
 	elif event.is_action_pressed("pause"):
@@ -618,3 +828,14 @@ func _process(delta: float) -> void:
 		var d := Vector2(player_ref.global_position.x - GameState.waypoint_pos.x,
 						 player_ref.global_position.z - GameState.waypoint_pos.z).length()
 		lbl_distance.text = I18n.t("hud.distance_m").replace("{0}", str(int(d))) + " – " + GameState.waypoint_label
+		# Velocity-based motion blur ramping smoothly at high bike speed / sprinting!
+		if blur_rect and blur_mat:
+			var sp := 0.0
+			if player_ref.in_vehicle and player_ref.current_vehicle:
+				sp = absf(float(player_ref.current_vehicle.speed))
+			else:
+				sp = Vector2(player_ref.velocity.x, player_ref.velocity.z).length()
+			var bs := clampf((sp - 6.2) / 10.0, 0.0, 0.85)
+			blur_rect.visible = (bs > 0.02)
+			if blur_rect.visible:
+				blur_mat.set_shader_parameter("strength", bs)
