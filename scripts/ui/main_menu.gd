@@ -84,6 +84,8 @@ func _ready() -> void:
 	vbox.add_child(b_set)
 
 	var b_exit := _mk_btn(I18n.t("menu.exit"), false)
+	if OS.has_feature("web"):
+		b_exit.visible = false
 	b_exit.pressed.connect(func(): get_tree().quit())
 	vbox.add_child(b_exit)
 
@@ -174,10 +176,11 @@ func _build_preview_stage(vp: SubViewport) -> void:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 0.78 if OS.has_feature("web") else 1.0
 	e.ssao_enabled = true
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.92, 0.78, 0.60)
-	e.fog_density = 0.004
+	e.fog_density = 0.0014
 	env.environment = e
 	vp.add_child(env)
 
@@ -240,13 +243,18 @@ func _setup_preview_char(n: Node) -> void:
 			var mat: Material = n.get_active_material(s)
 			if mat is BaseMaterial3D:
 				var mn: String = mat.resource_name.to_lower()
-				if "hair" in mn or "eyebrow" in mn or "eyelash" in mn:
+				if "eyebrow" in mn:
 					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-					mat.alpha_scissor_threshold = 0.35
+					mat.alpha_scissor_threshold = 0.18
 					mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-					mat.roughness = 0.84; mat.metallic_specular = 0.15
+					mat.roughness = 0.72; mat.metallic_specular = 0.18
+				elif "hair" in mn or "eyelash" in mn:
+					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mat.alpha_scissor_threshold = 0.30
+					mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+					mat.roughness = 0.62; mat.metallic_specular = 0.28
 				elif "skin" in mn:
-					mat.roughness = 0.82; mat.metallic_specular = 0.16; mat.roughness_texture = null
+					mat.roughness = 0.74; mat.metallic_specular = 0.18; mat.roughness_texture = null
 				elif "eye" in mn:
 					mat.roughness = 0.05; mat.clearcoat_enabled = true; mat.clearcoat = 1.0
 	for c in n.get_children():

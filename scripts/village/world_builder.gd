@@ -60,6 +60,9 @@ func _enable_foliage_alpha_double_sided(node: Node) -> void:
 					mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					mt.alpha_scissor_threshold = 0.35
 					mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+				elif "temple_white" in nm:
+					mt.albedo_color = Color(0.80, 0.76, 0.68)
+					mt.roughness = 0.92
 	for ch in node.get_children():
 		_enable_foliage_alpha_double_sided(ch)
 
@@ -579,7 +582,8 @@ func _populate_fields_and_vegetation() -> void:
 			mm.instance_count = 1600
 			for i in range(1600):
 				var gx := rng.randf_range(-420, 440)
-				var gz := road_center_z(gx) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(4.2, 72.0)
+				var gz := road_center_z(gx) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(5.6, 72.0)
+				if absf(gx - 332.0) < 6.2: continue # keep Puravara N-S asphalt road clean!
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.7))
 				mm.set_instance_transform(i, Transform3D(basis, Vector3(gx, get_height(gx, gz), gz)))
 			var mmi := MultiMeshInstance3D.new()
@@ -601,11 +605,11 @@ func _first_mesh_inst(n: Node) -> MeshInstance3D:
 	return null
 
 func _spawn_vehicles_and_birds() -> void:
-	# Drivable 125cc Motorcycle parked right on top of the Siddanahalli road!
+	# Drivable 125cc Motorcycle parked cleanly on the Siddanahalli road facing EAST (+90 -> +Z=+X)!
 	var bike := CharacterBody3D.new()
 	bike.set_script(load("res://scripts/vehicles/vehicle_controller.gd"))
 	bike.position = Vector3(-316, get_height(-316, 12) + 0.30, 12)
-	bike.rotation_degrees.y = -90
+	bike.rotation_degrees.y = 90
 	add_child(bike)
 
 	# Parked Karnataka Green-Yellow Auto-Rickshaw near Puravara junction
@@ -639,6 +643,8 @@ func _spawn_player_and_npcs() -> void:
 	player.position = Vector3(spawn_x, get_height(spawn_x, spawn_z) + 0.01, spawn_z)
 	player.cam_yaw = -PI * 0.5
 	add_child(player)
+	if player.model_root:
+		player.model_root.rotation.y = PI * 0.5
 
 	# Spawn all 5 photorealistic human Karnataka village NPCs!
 	var npc_defs := [

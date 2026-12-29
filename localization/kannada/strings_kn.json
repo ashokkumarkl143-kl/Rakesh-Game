@@ -61,7 +61,16 @@
     "speed_run": "ಓಟ",
     "speed_sprint": "ವೇಗದ ಓಟ",
     "vehicle_hint": "ಚಾಲನೆ: WASD | ಬ್ರೇಕ್: Space | ಇಳಿಯಲು: E",
-    "time_label": "ಸಮಯ"
+    "time_label": "ಸಮಯ",
+    "touch_interact": "ಬಳಕೆ",
+    "touch_exit_bike": "ಇಳಿಯಿರಿ",
+    "touch_jump": "ಜಿಗಿತ",
+    "touch_brake": "ಬ್ರೇಕ್",
+    "touch_run": "ಓಟ",
+    "touch_map": "ನಕ್ಷೆ",
+    "touch_pause": "ನಿಲ್ಲಿಸಿ",
+    "touch_toggle": "ಸ್ಪರ್ಶ ನಿಯಂತ್ರಣ",
+    "rotate_hint": "ಫೋನ್ ಅನ್ನು ಅಡ್ಡವಾಗಿ (Landscape) ತಿರುಗಿಸಿ ಉತ್ತಮ ಅನುಭವ ಪಡೆಯಿರಿ"
   },
   "missions": [
     {

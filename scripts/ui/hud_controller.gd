@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Complete Kannada In-Game HUD, Dialogue Box, Interactive Village Map, Pause Menu, Settings & Victory Screen.
+## Complete Kannada In-Game HUD, Dialogue Box, Interactive Village Map, Pause Menu, Settings,
+## Victory Screen AND Full Multi-Touch Android/Mobile Controls (Virtual Joystick + Look Pad + Action Buttons)!
 
 var player_ref: Node3D = null
 var lbl_village: Label
@@ -7,6 +8,7 @@ var lbl_mission_title: Label
 var lbl_objective: Label
 var lbl_distance: Label
 var lbl_prompt: Label
+var hint_bg: PanelContainer
 var stamina_bar: ProgressBar
 var toast_panel: PanelContainer
 var lbl_toast: Label
@@ -27,6 +29,26 @@ var is_paused := false
 var is_map_open := false
 var is_dlg_open := false
 
+# Mobile / Touch Controls
+var touch_layer: Control
+var joy_center := Vector2.ZERO
+var joy_radius := 68.0
+var joy_base: Panel
+var joy_knob: Panel
+var joy_touch_id := -1
+var look_touch_id := -1
+var look_last_pos := Vector2.ZERO
+var btn_interact: Button
+var btn_jump: Button
+var btn_run: Button
+var btn_map_touch: Button
+var btn_pause_touch: Button
+var rotate_banner: PanelContainer
+var touch_enabled := false
+var touch_override_used := false
+var active_prompt_nonempty := false
+var in_vehicle_ui := false
+
 signal time_of_day_changed(tod: int)
 
 func _ready() -> void:
@@ -39,33 +61,38 @@ func _ready() -> void:
 
 	# 1. Top-Left: Village badge & Mission Card (Kannada)
 	var tl := PanelContainer.new()
-	tl.position = Vector2(20, 18)
-	tl.custom_minimum_size = Vector2(360, 0)
+	tl.position = Vector2(16, 14)
+	tl.custom_minimum_size = Vector2(290, 0)
 	tl.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.72), Color(0.92, 0.74, 0.36, 0.75)))
 	root.add_child(tl)
-	var tlv := VBoxContainer.new(); tlv.add_theme_constant_override("separation", 4); tl.add_child(tlv)
-	lbl_village = _mk_lbl(I18n.t("villages.siddanahalli"), 22, true, Color(1.0, 0.88, 0.56))
+	var tlv := VBoxContainer.new(); tlv.add_theme_constant_override("separation", 3); tl.add_child(tlv)
+	lbl_village = _mk_lbl(I18n.t("villages.siddanahalli"), 20, true, Color(1.0, 0.88, 0.56))
 	tlv.add_child(lbl_village)
-	lbl_mission_title = _mk_lbl("", 17, true, Color(0.98, 0.96, 0.92))
+	lbl_mission_title = _mk_lbl("", 15, true, Color(0.98, 0.96, 0.92))
 	tlv.add_child(lbl_mission_title)
-	lbl_objective = _mk_lbl("", 15, false, Color(0.88, 0.86, 0.80))
+	lbl_objective = _mk_lbl("", 14, false, Color(0.88, 0.86, 0.80))
 	lbl_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_objective.custom_minimum_size.x = 270
 	tlv.add_child(lbl_objective)
-	lbl_distance = _mk_lbl("", 14, false, Color(0.95, 0.78, 0.38))
+	lbl_distance = _mk_lbl("", 13, false, Color(0.95, 0.78, 0.38))
 	tlv.add_child(lbl_distance)
 
-	# 2. Top-Right: Compact Controls Hint & Stamina
+	# 2. Top-Right: Compact Stamina Card + Mobile Map/Pause Buttons
+	var tr_vbox := VBoxContainer.new()
+	tr_vbox.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	tr_vbox.offset_left = -245; tr_vbox.offset_right = -16; tr_vbox.offset_top = 14; tr_vbox.offset_bottom = 135
+	tr_vbox.add_theme_constant_override("separation", 8)
+	root.add_child(tr_vbox)
+
 	var tr := PanelContainer.new()
-	tr.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -255; tr.offset_right = -20; tr.offset_top = 18; tr.offset_bottom = 86
-	tr.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.65), Color(0.7, 0.6, 0.4, 0.4)))
-	root.add_child(tr)
+	tr.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.68), Color(0.7, 0.6, 0.4, 0.45)))
+	tr_vbox.add_child(tr)
 	var trv := VBoxContainer.new(); tr.add_child(trv)
 	trv.add_child(_mk_lbl(I18n.t("hud.stamina"), 14, true, Color(0.95, 0.92, 0.85)))
 	stamina_bar = ProgressBar.new()
 	stamina_bar.min_value = 0; stamina_bar.max_value = 100; stamina_bar.value = 100
 	stamina_bar.show_percentage = false
-	stamina_bar.custom_minimum_size = Vector2(210, 12)
+	stamina_bar.custom_minimum_size = Vector2(195, 12)
 	var st_bg := StyleBoxFlat.new()
 	st_bg.bg_color = Color(0.16, 0.14, 0.12, 0.90)
 	st_bg.set_corner_radius_all(5)
@@ -76,17 +103,31 @@ func _ready() -> void:
 	stamina_bar.add_theme_stylebox_override("fill", st_fill)
 	trv.add_child(stamina_bar)
 
-	# 3. Bottom-Center: Controls bar + Interaction Prompt
-	lbl_prompt = _mk_lbl("", 21, true, Color(1.0, 0.92, 0.60))
+	# Quick top-right touch/click buttons (always handy on phones & tablets!)
+	var quick_row := HBoxContainer.new()
+	quick_row.alignment = BoxContainer.ALIGNMENT_END
+	quick_row.add_theme_constant_override("separation", 8)
+	tr_vbox.add_child(quick_row)
+
+	btn_map_touch = _mk_small_btn(I18n.t("hud.touch_map", "ನಕ್ಷೆ"))
+	btn_map_touch.pressed.connect(_toggle_map)
+	quick_row.add_child(btn_map_touch)
+
+	btn_pause_touch = _mk_small_btn(I18n.t("hud.touch_pause", "ನಿಲ್ಲಿಸಿ"))
+	btn_pause_touch.pressed.connect(_toggle_pause)
+	quick_row.add_child(btn_pause_touch)
+
+	# 3. Bottom-Center: Interaction Prompt + Desktop Controls Pill
+	lbl_prompt = _mk_lbl("", 20, true, Color(1.0, 0.92, 0.60))
 	lbl_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	lbl_prompt.offset_left = -300; lbl_prompt.offset_right = 300
-	lbl_prompt.offset_top = -112; lbl_prompt.offset_bottom = -76
+	lbl_prompt.offset_top = -126; lbl_prompt.offset_bottom = -86
 	lbl_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	lbl_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
 	lbl_prompt.add_theme_constant_override("outline_size", 6)
 	root.add_child(lbl_prompt)
 
-	var hint_bg := PanelContainer.new()
+	hint_bg = PanelContainer.new()
 	hint_bg.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint_bg.offset_left = -390; hint_bg.offset_right = 390
 	hint_bg.offset_top = -46; hint_bg.offset_bottom = -8
@@ -102,40 +143,60 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_bg.add_child(hint)
 
-	# 4. Toast Notification
+	# 4. Portrait Phone Orientation Helper Banner (shown only on tall portrait screens)
+	rotate_banner = PanelContainer.new()
+	rotate_banner.visible = false
+	rotate_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	rotate_banner.offset_left = -220; rotate_banner.offset_right = 220; rotate_banner.offset_top = 135; rotate_banner.offset_bottom = 178
+	rotate_banner.add_theme_stylebox_override("panel", _glass_box(Color(0.18, 0.12, 0.04, 0.90), Color(0.96, 0.78, 0.34, 0.85)))
+	var rlbl := _mk_lbl(I18n.t("hud.rotate_hint", "ಫೋನ್ ಅನ್ನು ಅಡ್ಡವಾಗಿ ತಿರುಗಿಸಿ"), 13, true, Color(1, 0.94, 0.78))
+	rlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rotate_banner.add_child(rlbl)
+	root.add_child(rotate_banner)
+
+	# 5. Toast Notification
 	toast_panel = PanelContainer.new()
 	toast_panel.visible = false
 	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	toast_panel.offset_left = -280; toast_panel.offset_right = 280; toast_panel.offset_top = 86; toast_panel.offset_bottom = 140
 	toast_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.50, 0.14, 0.18, 0.92), Color(0.96, 0.80, 0.42, 0.9)))
 	root.add_child(toast_panel)
-	lbl_toast = _mk_lbl("", 18, true, Color(1, 0.97, 0.9))
+	lbl_toast = _mk_lbl("", 17, true, Color(1, 0.97, 0.9))
 	lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_panel.add_child(lbl_toast)
 
-	# 5. Dialogue Panel
+	# 6. Mobile Multi-Touch Controls Layer (Joystick + Camera Look + Action Buttons)
+	_build_touch_controls(root)
+
+	# 7. Dialogue Panel (tap anywhere to advance!)
 	dlg_panel = PanelContainer.new()
 	dlg_panel.visible = false
+	dlg_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	dlg_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	dlg_panel.offset_left = -430; dlg_panel.offset_right = 430; dlg_panel.offset_top = -215; dlg_panel.offset_bottom = -52
-	dlg_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.07, 0.06, 0.05, 0.92), Color(0.94, 0.76, 0.38, 0.9)))
+	dlg_panel.offset_left = -360; dlg_panel.offset_right = 360; dlg_panel.offset_top = -225; dlg_panel.offset_bottom = -58
+	dlg_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.07, 0.06, 0.05, 0.93), Color(0.94, 0.76, 0.38, 0.9)))
+	dlg_panel.gui_input.connect(func(ev):
+		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):
+			_advance_dialogue()
+	)
 	root.add_child(dlg_panel)
-	var dv := VBoxContainer.new(); dv.add_theme_constant_override("separation", 8); dlg_panel.add_child(dv)
-	lbl_speaker = _mk_lbl("", 21, true, Color(1.0, 0.84, 0.45))
+	var dv := VBoxContainer.new(); dv.add_theme_constant_override("separation", 6); dlg_panel.add_child(dv)
+	lbl_speaker = _mk_lbl("", 20, true, Color(1.0, 0.84, 0.45))
 	dv.add_child(lbl_speaker)
-	lbl_dlg_text = _mk_lbl("", 19, false, Color(0.98, 0.96, 0.92))
+	lbl_dlg_text = _mk_lbl("", 18, false, Color(0.98, 0.96, 0.92))
 	lbl_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dv.add_child(lbl_dlg_text)
-	var nxt_hint := _mk_lbl("[E] / [Space] – ಮುಂದೆ", 14, true, Color(0.88, 0.78, 0.56))
+	var nxt_hint := _mk_lbl("[E] / [Space] / ಟ್ಯಾಪ್ – ಮುಂದೆ", 14, true, Color(0.88, 0.78, 0.56))
 	nxt_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	dv.add_child(nxt_hint)
 
-	# 6. Kannada Village Map Overlay (M)
+	# 8. Kannada Village Map Overlay (M or button)
 	_build_map_panel(root)
-	# 7. Kannada Pause Menu (ESC)
+	# 9. Kannada Pause Menu (ESC or button)
 	_build_pause_panel(root)
-	# 8. Victory Celebration Screen
+	# 10. Victory Celebration Screen
 	_build_victory_panel(root)
 
 	GameState.state_changed.connect(_refresh_mission_ui)
@@ -146,12 +207,149 @@ func _ready() -> void:
 		victory_panel.visible = true
 	)
 	_refresh_mission_ui()
+	_update_layout_for_viewport()
+	get_viewport().size_changed.connect(_update_layout_for_viewport)
+
+func _build_touch_controls(root: Control) -> void:
+	touch_layer = Control.new()
+	touch_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	touch_layer.visible = false
+	root.add_child(touch_layer)
+
+	# Virtual Joystick Base (bottom-left)
+	joy_base = Panel.new()
+	joy_base.custom_minimum_size = Vector2(148, 148)
+	joy_base.size = Vector2(148, 148)
+	joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var jb := StyleBoxFlat.new()
+	jb.bg_color = Color(0.08, 0.07, 0.06, 0.42)
+	jb.border_color = Color(0.95, 0.80, 0.42, 0.65)
+	jb.set_border_width_all(3); jb.set_corner_radius_all(74)
+	joy_base.add_theme_stylebox_override("panel", jb)
+	touch_layer.add_child(joy_base)
+
+	joy_knob = Panel.new()
+	joy_knob.size = Vector2(62, 62)
+	joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var jk := StyleBoxFlat.new()
+	jk.bg_color = Color(0.95, 0.80, 0.42, 0.72)
+	jk.border_color = Color(1, 0.96, 0.85, 0.9)
+	jk.set_border_width_all(2); jk.set_corner_radius_all(31)
+	joy_knob.add_theme_stylebox_override("panel", jk)
+	joy_base.add_child(joy_knob)
+
+	# Bottom-Right Action Buttons
+	btn_interact = _mk_round_btn(I18n.t("hud.touch_interact", "ಬಳಕೆ"), 86, Color(0.56, 0.16, 0.20, 0.78))
+	btn_interact.pressed.connect(func():
+		if is_dlg_open:
+			_advance_dialogue()
+		elif player_ref:
+			player_ref.trigger_interact()
+	)
+	touch_layer.add_child(btn_interact)
+
+	btn_jump = _mk_round_btn(I18n.t("hud.touch_jump", "ಜಿಗಿತ"), 74, Color(0.14, 0.14, 0.16, 0.72))
+	btn_jump.button_down.connect(func():
+		if player_ref: player_ref.trigger_jump_or_brake(true)
+	)
+	btn_jump.button_up.connect(func():
+		if player_ref: player_ref.trigger_jump_or_brake(false)
+	)
+	touch_layer.add_child(btn_jump)
+
+	btn_run = _mk_round_btn(I18n.t("hud.touch_run", "ಓಟ"), 66, Color(0.12, 0.26, 0.16, 0.72))
+	btn_run.toggle_mode = true
+	btn_run.toggled.connect(func(on):
+		if player_ref: player_ref.touch_sprint = on
+	)
+	touch_layer.add_child(btn_run)
+
+func _mk_round_btn(label: String, diam: int, col: Color) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.size = Vector2(diam, diam)
+	b.custom_minimum_size = Vector2(diam, diam)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", I18n.font_bold)
+	b.add_theme_font_size_override("font_size", 15)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.border_color = Color(0.95, 0.80, 0.42, 0.82)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(int(diam * 0.5))
+	b.add_theme_stylebox_override("normal", sb)
+	var pr := sb.duplicate() as StyleBoxFlat
+	pr.bg_color = col.lightened(0.24)
+	b.add_theme_stylebox_override("pressed", pr)
+	b.add_theme_stylebox_override("hover", pr)
+	b.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
+	return b
+
+func _mk_small_btn(label: String) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.custom_minimum_size = Vector2(88, 34)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", I18n.font_bold)
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_stylebox_override("normal", _glass_box(Color(0.10, 0.09, 0.08, 0.78), Color(0.90, 0.74, 0.38, 0.75)))
+	b.add_theme_color_override("font_color", Color(1, 0.95, 0.82))
+	return b
+
+func _update_layout_for_viewport() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var is_portrait := vs.y > vs.x * 1.05
+	if rotate_banner:
+		rotate_banner.visible = touch_enabled and is_portrait
+	if joy_base:
+		joy_base.position = Vector2(28, vs.y - 182)
+		joy_center = joy_base.position + joy_base.size * 0.5
+		if joy_touch_id < 0:
+			joy_knob.position = (joy_base.size - joy_knob.size) * 0.5
+	if btn_interact:
+		btn_interact.position = Vector2(vs.x - 118, vs.y - 196)
+	if btn_jump:
+		btn_jump.position = Vector2(vs.x - 194, vs.y - 108)
+	if btn_run:
+		btn_run.position = Vector2(vs.x - 98, vs.y - 96)
+	if hint_bg:
+		hint_bg.visible = not touch_enabled
+
+func _set_touch_ui(enabled: bool) -> void:
+	touch_enabled = enabled
+	if touch_layer:
+		touch_layer.visible = enabled and not is_paused and not is_map_open
+	if hint_bg:
+		hint_bg.visible = not enabled
+	_update_layout_for_viewport()
 
 func bind_player(p: Node3D) -> void:
 	player_ref = p
-	p.interact_prompt_changed.connect(func(txt): lbl_prompt.text = txt)
+	p.interact_prompt_changed.connect(func(txt):
+		lbl_prompt.text = txt
+		active_prompt_nonempty = not txt.is_empty()
+		_refresh_interact_glow()
+	)
 	p.village_changed.connect(func(vname): lbl_village.text = vname)
 	p.stamina_changed.connect(func(v): stamina_bar.value = v)
+	p.vehicle_mode_changed.connect(func(on_bike):
+		in_vehicle_ui = on_bike
+		if btn_jump:
+			btn_jump.text = I18n.t("hud.touch_brake", "ಬ್ರೇಕ್") if on_bike else I18n.t("hud.touch_jump", "ಜಿಗಿತ")
+		if btn_run:
+			btn_run.visible = not on_bike
+		if btn_interact:
+			btn_interact.text = I18n.t("hud.touch_exit_bike", "ಇಳಿಯಿರಿ") if on_bike else I18n.t("hud.touch_interact", "ಬಳಕೆ")
+		_refresh_interact_glow()
+	)
+	if p.is_touch_device:
+		_set_touch_ui(true)
+
+func _refresh_interact_glow() -> void:
+	if not btn_interact: return
+	var hi := active_prompt_nonempty or is_dlg_open or in_vehicle_ui
+	btn_interact.modulate = Color(1.2, 1.15, 0.85, 1.0) if hi else Color(1, 1, 1, 0.72)
 
 func _mk_lbl(txt: String, sz: int, bold: bool, col: Color) -> Label:
 	var l := Label.new()
@@ -165,7 +363,7 @@ func _glass_box(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg; sb.border_color = border
 	sb.set_border_width_all(2); sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(14)
+	sb.set_content_margin_all(12)
 	return sb
 
 func _mk_btn(txt: String, primary := false) -> Button:
@@ -181,16 +379,22 @@ func _build_map_panel(root: Control) -> void:
 	map_panel = PanelContainer.new()
 	map_panel.visible = false
 	map_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	map_panel.offset_left = -430; map_panel.offset_right = 430; map_panel.offset_top = -265; map_panel.offset_bottom = 265
+	map_panel.offset_left = -380; map_panel.offset_right = 380; map_panel.offset_top = -255; map_panel.offset_bottom = 255
 	map_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.09, 0.08, 0.06, 0.95), Color(0.92, 0.74, 0.38, 0.9)))
 	root.add_child(map_panel)
 	var vb := VBoxContainer.new(); map_panel.add_child(vb)
-	vb.add_child(_mk_lbl(I18n.t("hud.map_title"), 24, true, Color(1.0, 0.88, 0.56)))
+	var hdr := HBoxContainer.new(); vb.add_child(hdr)
+	var ml := _mk_lbl(I18n.t("hud.map_title"), 22, true, Color(1.0, 0.88, 0.56))
+	ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(ml)
+	var b_close := _mk_small_btn(I18n.t("controls_help.close", "ಮುಚ್ಚಿ"))
+	b_close.pressed.connect(_toggle_map)
+	hdr.add_child(b_close)
 	map_canvas = Control.new()
-	map_canvas.custom_minimum_size = Vector2(820, 420)
+	map_canvas.custom_minimum_size = Vector2(720, 390)
 	map_canvas.draw.connect(_draw_map)
 	vb.add_child(map_canvas)
-	var close_lbl := _mk_lbl(I18n.t("hud.map_close"), 15, false, Color(0.86, 0.82, 0.72))
+	var close_lbl := _mk_lbl(I18n.t("hud.map_close"), 14, false, Color(0.86, 0.82, 0.72))
 	close_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(close_lbl)
 
@@ -202,38 +406,31 @@ func _world_to_map(x: float, z: float, sz: Vector2) -> Vector2:
 func _draw_map() -> void:
 	var sz := map_canvas.size
 	map_canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.24, 0.21, 0.14))
-	# Green agricultural zones around road
 	map_canvas.draw_rect(Rect2(sz * Vector2(0.04, 0.12), sz * Vector2(0.92, 0.28)), Color(0.20, 0.30, 0.16, 0.65))
 	map_canvas.draw_rect(Rect2(sz * Vector2(0.04, 0.58), sz * Vector2(0.92, 0.32)), Color(0.22, 0.32, 0.16, 0.65))
-	# Village tank
 	var tank := _world_to_map(-280, 125, sz)
-	map_canvas.draw_circle(tank, 32, Color(0.18, 0.42, 0.60))
-	# Connecting road (OSM Siddanahalli -> Puravara)
+	map_canvas.draw_circle(tank, 30, Color(0.18, 0.42, 0.60))
 	var r1 := _world_to_map(-460, 18, sz)
 	var r2 := _world_to_map(-324, 11, sz)
 	var r3 := _world_to_map(0, -10, sz)
 	var r4 := _world_to_map(328, -34, sz)
 	var r5 := _world_to_map(460, -28, sz)
-	map_canvas.draw_polyline(PackedVector2Array([r1, r2, r3, r4, r5]), Color(0.42, 0.40, 0.38), 11.0)
-	# Puravara North-South primary road
-	map_canvas.draw_line(_world_to_map(335, -220, sz), _world_to_map(322, 220, sz), Color(0.42, 0.40, 0.38), 11.0)
-	# Village circles & Kannada labels
+	map_canvas.draw_polyline(PackedVector2Array([r1, r2, r3, r4, r5]), Color(0.42, 0.40, 0.38), 10.0)
+	map_canvas.draw_line(_world_to_map(335, -220, sz), _world_to_map(322, 220, sz), Color(0.42, 0.40, 0.38), 10.0)
 	var sid := _world_to_map(-324, 11, sz)
 	var pur := _world_to_map(340, 10, sz)
 	var spg := _world_to_map(0, 42, sz)
-	map_canvas.draw_circle(sid, 42, Color(0.68, 0.32, 0.22, 0.42))
-	map_canvas.draw_circle(pur, 46, Color(0.68, 0.32, 0.22, 0.42))
-	map_canvas.draw_rect(Rect2(spg - Vector2(30, 18), Vector2(60, 36)), Color(0.76, 0.60, 0.22, 0.50))
+	map_canvas.draw_circle(sid, 40, Color(0.68, 0.32, 0.22, 0.42))
+	map_canvas.draw_circle(pur, 44, Color(0.68, 0.32, 0.22, 0.42))
+	map_canvas.draw_rect(Rect2(spg - Vector2(28, 16), Vector2(56, 32)), Color(0.76, 0.60, 0.22, 0.50))
 	if I18n.font_bold:
-		map_canvas.draw_string(I18n.font_bold, sid + Vector2(-46, -50), I18n.t("villages.siddanahalli"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.94, 0.78))
-		map_canvas.draw_string(I18n.font_bold, pur + Vector2(-28, -54), I18n.t("villages.puravara"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.94, 0.78))
-		map_canvas.draw_string(I18n.font_bold, spg + Vector2(-48, 36), I18n.t("villages.sports_ground"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.92, 0.55))
-		map_canvas.draw_string(I18n.font_bold, tank + Vector2(-36, 48), I18n.t("villages.water_tank"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.90, 1.0))
-	# Mission Waypoint Marker
+		map_canvas.draw_string(I18n.font_bold, sid + Vector2(-46, -46), I18n.t("villages.siddanahalli"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 0.94, 0.78))
+		map_canvas.draw_string(I18n.font_bold, pur + Vector2(-28, -50), I18n.t("villages.puravara"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 0.94, 0.78))
+		map_canvas.draw_string(I18n.font_bold, spg + Vector2(-48, 34), I18n.t("villages.sports_ground"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.92, 0.55))
+		map_canvas.draw_string(I18n.font_bold, tank + Vector2(-36, 46), I18n.t("villages.water_tank"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.90, 1.0))
 	var wp := _world_to_map(GameState.waypoint_pos.x, GameState.waypoint_pos.z, sz)
 	map_canvas.draw_circle(wp, 10, Color(1.0, 0.80, 0.16))
 	map_canvas.draw_circle(wp, 5, Color(0.85, 0.15, 0.15))
-	# Player Dot
 	if player_ref and player_ref.is_inside_tree():
 		var pp := _world_to_map(player_ref.global_position.x, player_ref.global_position.z, sz)
 		map_canvas.draw_circle(pp, 8, Color(0.25, 0.95, 0.45))
@@ -243,11 +440,11 @@ func _build_pause_panel(root: Control) -> void:
 	pause_panel = PanelContainer.new()
 	pause_panel.visible = false
 	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	pause_panel.offset_left = -200; pause_panel.offset_right = 200; pause_panel.offset_top = -185; pause_panel.offset_bottom = 185
+	pause_panel.offset_left = -200; pause_panel.offset_right = 200; pause_panel.offset_top = -215; pause_panel.offset_bottom = 215
 	pause_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.08, 0.06, 0.05, 0.94), Color(0.92, 0.74, 0.36, 0.85)))
 	root.add_child(pause_panel)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 12); pause_panel.add_child(vb)
-	var hdr := _mk_lbl(I18n.t("menu.pause_title"), 26, true, Color(1, 0.92, 0.72))
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); pause_panel.add_child(vb)
+	var hdr := _mk_lbl(I18n.t("menu.pause_title"), 24, true, Color(1, 0.92, 0.72))
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(hdr)
 	var b_res := _mk_btn(I18n.t("menu.resume"), true)
@@ -257,7 +454,6 @@ func _build_pause_panel(root: Control) -> void:
 		if player_ref and SaveManager.save_game(GameState.to_save_dict(player_ref.global_position)):
 			_show_toast(I18n.t("menu.saved_toast"))
 	); vb.add_child(b_save)
-	# Quick Time-of-Day Cycle Button (Morning -> Noon -> Evening -> Night!)
 	var opt_t := OptionButton.new()
 	for k in ["tod_morning", "tod_noon", "tod_evening", "tod_night"]:
 		opt_t.add_item(I18n.t("hud.time_label") + ": " + I18n.t("settings." + k))
@@ -268,6 +464,13 @@ func _build_pause_panel(root: Control) -> void:
 		time_of_day_changed.emit(i)
 	)
 	vb.add_child(opt_t)
+	var b_touch := _mk_btn(I18n.t("hud.touch_toggle", "ಸ್ಪರ್ಶ ನಿಯಂತ್ರಣ"))
+	b_touch.pressed.connect(func():
+		touch_override_used = true
+		_set_touch_ui(not touch_enabled)
+		_show_toast(I18n.t("hud.touch_toggle", "ಸ್ಪರ್ಶ ನಿಯಂತ್ರಣ") + (": ON" if touch_enabled else ": OFF"))
+	)
+	vb.add_child(b_touch)
 	var b_mm := _mk_btn(I18n.t("menu.main_menu"))
 	b_mm.pressed.connect(func():
 		get_tree().paused = false
@@ -282,9 +485,9 @@ func _build_victory_panel(root: Control) -> void:
 	victory_panel.add_theme_stylebox_override("panel", _glass_box(Color(0.28, 0.08, 0.11, 0.96), Color(1.0, 0.82, 0.32, 0.95)))
 	root.add_child(victory_panel)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 16); victory_panel.add_child(vb)
-	var t := _mk_lbl(I18n.t("menu.victory_title"), 30, true, Color(1.0, 0.88, 0.42))
+	var t := _mk_lbl(I18n.t("menu.victory_title"), 28, true, Color(1.0, 0.88, 0.42))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(t)
-	var b := _mk_lbl(I18n.t("menu.victory_body"), 19, false, Color(1, 0.96, 0.9))
+	var b := _mk_lbl(I18n.t("menu.victory_body"), 18, false, Color(1, 0.96, 0.9))
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(b)
 	var bp := _mk_btn(I18n.t("menu.play_again"), true)
 	bp.pressed.connect(func():
@@ -300,12 +503,14 @@ func _open_dialogue(speaker: String, lines: Array, on_done: Callable) -> void:
 	lbl_speaker.text = speaker
 	lbl_dlg_text.text = str(dlg_lines[0]) if dlg_lines.size() > 0 else ""
 	dlg_panel.visible = true
+	_refresh_interact_glow()
 
 func _advance_dialogue() -> void:
 	dlg_idx += 1
 	if dlg_idx >= dlg_lines.size():
 		is_dlg_open = false
 		dlg_panel.visible = false
+		_refresh_interact_glow()
 		if dlg_done.is_valid():
 			dlg_done.call()
 	else:
@@ -316,11 +521,22 @@ func _show_toast(msg: String) -> void:
 	toast_panel.visible = true
 	toast_timer = 4.2
 
+func _toggle_map() -> void:
+	if is_paused: return
+	is_map_open = not is_map_open
+	map_panel.visible = is_map_open
+	if touch_layer: touch_layer.visible = touch_enabled and not is_map_open and not is_paused
+	if not touch_enabled:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if is_map_open else Input.MOUSE_MODE_CAPTURED
+	if is_map_open: map_canvas.queue_redraw()
+
 func _toggle_pause() -> void:
 	is_paused = not is_paused
 	pause_panel.visible = is_paused
 	get_tree().paused = is_paused
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if is_paused else Input.MOUSE_MODE_CAPTURED
+	if touch_layer: touch_layer.visible = touch_enabled and not is_paused and not is_map_open
+	if not touch_enabled:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if is_paused else Input.MOUSE_MODE_CAPTURED
 
 func _refresh_mission_ui() -> void:
 	var m := GameState.get_current_mission()
@@ -328,23 +544,69 @@ func _refresh_mission_ui() -> void:
 	lbl_objective.text = I18n.t("hud.objective_prefix") + " " + GameState.get_current_objective_text()
 
 func _input(event: InputEvent) -> void:
+	# Multi-touch virtual joystick + smooth touch camera orbit!
+	if event is InputEventScreenTouch:
+		# Auto-enable touch HUD on first real finger touch!
+		if not touch_enabled and not touch_override_used:
+			_set_touch_ui(true)
+		if is_paused or is_map_open or is_dlg_open:
+			return
+		var pos: Vector2 = event.position
+		if event.pressed:
+			var jr := Rect2(joy_base.position - Vector2(28, 28), joy_base.size + Vector2(56, 56))
+			if joy_touch_id < 0 and jr.has_point(pos):
+				joy_touch_id = event.index
+				_update_joy(pos)
+			elif look_touch_id < 0 and pos.x > get_viewport().get_visible_rect().size.x * 0.35:
+				# Ignore touches starting directly on action/top buttons
+				var over_btn := (btn_interact.get_global_rect().has_point(pos) or
+					btn_jump.get_global_rect().has_point(pos) or
+					(btn_run.visible and btn_run.get_global_rect().has_point(pos)) or
+					btn_map_touch.get_global_rect().has_point(pos) or
+					btn_pause_touch.get_global_rect().has_point(pos))
+				if not over_btn:
+					look_touch_id = event.index
+					look_last_pos = pos
+		else:
+			if event.index == joy_touch_id:
+				joy_touch_id = -1
+				joy_knob.position = (joy_base.size - joy_knob.size) * 0.5
+				if player_ref: player_ref.touch_move = Vector2.ZERO
+			elif event.index == look_touch_id:
+				look_touch_id = -1
+		return
+	elif event is InputEventScreenDrag:
+		if is_paused or is_map_open or is_dlg_open:
+			return
+		if event.index == joy_touch_id:
+			_update_joy(event.position)
+		elif event.index == look_touch_id:
+			var d: Vector2 = event.position - look_last_pos
+			look_last_pos = event.position
+			if player_ref and player_ref.has_method("add_look_delta"):
+				player_ref.add_look_delta(d.x * 1.65, d.y * 1.65)
+		return
+
 	if is_dlg_open:
 		if event.is_action_pressed("interact") or event.is_action_pressed("jump"):
 			_advance_dialogue()
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("toggle_map") and not is_paused:
-		is_map_open = not is_map_open
-		map_panel.visible = is_map_open
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if is_map_open else Input.MOUSE_MODE_CAPTURED
-		if is_map_open: map_canvas.queue_redraw()
+		_toggle_map()
 	elif event.is_action_pressed("pause"):
 		if is_map_open:
-			is_map_open = false
-			map_panel.visible = false
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_toggle_map()
 		else:
 			_toggle_pause()
+
+func _update_joy(pos: Vector2) -> void:
+	var delta_v := pos - joy_center
+	if delta_v.length() > joy_radius:
+		delta_v = delta_v.normalized() * joy_radius
+	joy_knob.position = (joy_base.size - joy_knob.size) * 0.5 + delta_v
+	if player_ref:
+		player_ref.touch_move = delta_v / joy_radius
 
 func _process(delta: float) -> void:
 	if toast_timer > 0.0:

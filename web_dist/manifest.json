@@ -1,0 +1,23 @@
+{
+  "name": "ರಾಕೇಶ್ – ನಮ್ಮೂರಿನ ಪಯಣ",
+  "short_name": "ರಾಕೇಶ್ ಪಯಣ",
+  "description": "Realistic 3D Kannada village adventure set in Siddanahalli & Puravara, Karnataka — playable on Desktop & Android.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#140f0c",
+  "theme_color": "#140f0c",
+  "icons": [
+    {
+      "src": "index.icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "index.apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
