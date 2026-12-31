@@ -4,7 +4,7 @@ extends Node3D
 
 var world_env: WorldEnvironment
 var sun_light: DirectionalLight3D
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var ambience_day: AudioStreamPlayer
 var ambience_night: AudioStreamPlayer
 var player: CharacterBody3D
@@ -48,6 +48,7 @@ func _ready() -> void:
 	_build_puravara()
 	_build_sports_ground()
 	_build_village_tank()
+	_build_hero_farmstead()
 	_build_power_line()
 	_populate_fields_and_vegetation()
 	_spawn_vehicles_and_birds()
@@ -69,6 +70,12 @@ func _enable_foliage_alpha_double_sided(node: Node) -> void:
 				elif "temple_white" in nm:
 					mt.albedo_color = Color(0.80, 0.76, 0.68)
 					mt.roughness = 0.92
+				elif "utility_timberpole" in nm:
+					mt.albedo_color = Color(0.32, 0.27, 0.21)
+					mt.roughness = 0.92
+				elif "hut_thatch" in nm:
+					mt.albedo_color = Color(0.76, 0.68, 0.56)
+					mt.roughness = 0.96
 	for ch in node.get_children():
 		_enable_foliage_alpha_double_sided(ch)
 
@@ -140,93 +147,159 @@ func _setup_atmosphere() -> void:
 	world_env = WorldEnvironment.new()
 	var e := Environment.new()
 	var sky := Sky.new()
-	sky_mat = ProceduralSkyMaterial.new()
+	var sh := Shader.new()
+	sh.code = """
+shader_type sky;
+uniform vec3 sky_top : source_color = vec3(0.18, 0.44, 0.80);
+uniform vec3 sky_horizon : source_color = vec3(0.84, 0.90, 0.96);
+uniform vec3 ground_col : source_color = vec3(0.32, 0.25, 0.16);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.94, 0.80);
+uniform vec3 cloud_lit : source_color = vec3(1.0, 0.98, 0.95);
+uniform vec3 cloud_shade : source_color = vec3(0.68, 0.74, 0.84);
+uniform float cloud_cov = 0.52;
+float h21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+	float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0; float a = 0.5;
+	for (int i = 0; i < 4; i++) {
+		v += a * vnoise(p);
+		p = p * 2.06 + vec2(13.1, 7.7);
+		a *= 0.5;
+	}
+	return v;
+}
+void sky() {
+	vec3 dir = normalize(EYEDIR);
+	float elev = clamp(dir.y, 0.0, 1.0);
+	vec3 col = mix(sky_horizon, sky_top, pow(elev, 0.52));
+	if (dir.y > 0.015) {
+		vec2 cuv = dir.xz / (dir.y + 0.22) * 1.45 + vec2(TIME * 0.008, TIME * 0.004);
+		float n = fbm(cuv);
+		float n2 = fbm(cuv + vec2(0.25, -0.18));
+		float c = smoothstep(1.0 - cloud_cov, 1.0 - cloud_cov + 0.24, n);
+		float lit = clamp(0.50 + (n - n2) * 2.2, 0.0, 1.0);
+		vec3 cc = mix(cloud_shade, cloud_lit, lit);
+		float fade = smoothstep(0.01, 0.12, dir.y);
+		col = mix(col, cc, c * fade * 0.92);
+	} else {
+		col = mix(sky_horizon, ground_col, smoothstep(0.015, -0.22, dir.y));
+	}
+	if (LIGHT0_ENABLED) {
+		float sd = max(dot(dir, LIGHT0_DIRECTION), 0.0);
+		col += sun_col * pow(sd, 620.0) * 1.8;
+		col += sun_col * pow(sd, 18.0) * 0.10;
+	}
+	COLOR = col;
+}
+"""
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = sh
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.05
-	# Image-Based Lighting (IBL) from live ProceduralSky radiance!
+	e.tonemap_exposure = 1.04
+	# Image-Based Lighting (IBL) from live Cumulus Cloud Sky radiance!
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.ssao_enabled = true
-	e.ssao_radius = 1.2
-	e.ssao_intensity = 1.35
-	# HDR Bloom around emissive lamps, TV screen, diya, and sunlit highlights!
+	e.ssao_radius = 1.4
+	e.ssao_intensity = 1.65
+	# Crisp restrained HDR Bloom around sunlit highlights, lamps & TV
 	e.glow_enabled = true
-	e.glow_hdr_threshold = 0.95
-	e.glow_intensity = 0.36
-	e.glow_bloom = 0.14
+	e.glow_hdr_threshold = 1.05
+	e.glow_intensity = 0.28
+	e.glow_bloom = 0.10
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	# Cinematic Color Grading (warm Karnataka film LUT + contrast/saturation calibration!)
+	# Rich photorealistic Karnataka Morning Color Grading!
 	e.adjustment_enabled = true
-	e.adjustment_brightness = 1.0
-	e.adjustment_contrast = 1.08
-	e.adjustment_saturation = 1.10
+	e.adjustment_brightness = 1.00
+	e.adjustment_contrast = 1.12
+	e.adjustment_saturation = 1.18
 	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color(0.03, 0.02, 0.04), Color(0.52, 0.49, 0.44), Color(1.0, 0.97, 0.90)])
+	grad.colors = PackedColorArray([Color(0.02, 0.02, 0.03), Color(0.51, 0.49, 0.44), Color(1.0, 0.98, 0.92)])
 	grad.offsets = PackedFloat32Array([0.0, 0.50, 1.0])
 	var gtex := GradientTexture1D.new()
-	gtex.gradient = grad
-	gtex.width = 64
+	gtex.gradient = grad; gtex.width = 64
 	e.adjustment_color_correction = gtex
 	e.fog_enabled = true
-	e.fog_density = 0.0014
-	e.fog_aerial_perspective = 0.65
-	e.volumetric_fog_enabled = false # keep fast & clean on RTX 2050 4GB VRAM!
+	e.fog_density = 0.00048
+	e.fog_aerial_perspective = 0.45
+	e.volumetric_fog_enabled = false
 	world_env.environment = e
 	add_child(world_env)
 
 	sun_light = DirectionalLight3D.new()
 	sun_light.shadow_enabled = true
-	sun_light.directional_shadow_max_distance = 140.0
+	sun_light.directional_shadow_max_distance = 165.0
 	sun_light.directional_shadow_blend_splits = true
-	sun_light.light_angular_distance = 0.85
+	sun_light.light_angular_distance = 0.38
 	add_child(sun_light)
 
 func apply_time_of_day(tod: int) -> void:
 	var e := world_env.environment
 	match tod:
-		0: # Morning (crisp golden Karnataka morning ~8 AM)
-			sun_light.rotation_degrees = Vector3(-28, 52, 0)
-			sun_light.light_color = Color(1.0, 0.90, 0.74)
-			sun_light.light_energy = 2.5
-			sky_mat.sky_top_color = Color(0.24, 0.48, 0.78)
-			sky_mat.sky_horizon_color = Color(0.95, 0.80, 0.60)
-			sky_mat.ground_horizon_color = Color(0.84, 0.68, 0.50)
-			e.ambient_light_energy = 0.55
-			e.fog_light_color = Color(0.90, 0.80, 0.66)
-			e.fog_density = 0.0016
-		1: # Noon (bright Deccan midday sun)
+		0: # Morning (vivid golden-blue photorealistic Karnataka morning matching reference!)
+			sun_light.rotation_degrees = Vector3(-22, 56, 0)
+			sun_light.light_color = Color(1.0, 0.90, 0.72)
+			sun_light.light_energy = 2.65
+			sky_mat.set_shader_parameter("sky_top", Color(0.10, 0.34, 0.78))
+			sky_mat.set_shader_parameter("sky_horizon", Color(0.56, 0.74, 0.92))
+			sky_mat.set_shader_parameter("ground_col", Color(0.30, 0.22, 0.14))
+			sky_mat.set_shader_parameter("sun_col", Color(1.0, 0.94, 0.80))
+			sky_mat.set_shader_parameter("cloud_lit", Color(0.98, 0.97, 0.94))
+			sky_mat.set_shader_parameter("cloud_shade", Color(0.54, 0.64, 0.78))
+			sky_mat.set_shader_parameter("cloud_cov", 0.44)
+			e.ambient_light_energy = 0.46
+			e.fog_light_color = Color(0.64, 0.78, 0.92)
+			e.fog_density = 0.00042
+		1: # Noon (bright crisp blue sky Deccan midday sun)
 			sun_light.rotation_degrees = Vector3(-68, 22, 0)
-			sun_light.light_color = Color(1.0, 0.97, 0.92)
-			sun_light.light_energy = 2.85
-			sky_mat.sky_top_color = Color(0.18, 0.44, 0.82)
-			sky_mat.sky_horizon_color = Color(0.76, 0.84, 0.94)
-			sky_mat.ground_horizon_color = Color(0.72, 0.62, 0.48)
-			e.ambient_light_energy = 0.62
-			e.fog_light_color = Color(0.80, 0.84, 0.90)
-			e.fog_density = 0.0011
+			sun_light.light_color = Color(1.0, 0.98, 0.94)
+			sun_light.light_energy = 3.05
+			sky_mat.set_shader_parameter("sky_top", Color(0.14, 0.40, 0.82))
+			sky_mat.set_shader_parameter("sky_horizon", Color(0.78, 0.87, 0.96))
+			sky_mat.set_shader_parameter("cloud_cov", 0.42)
+			sky_mat.set_shader_parameter("cloud_lit", Color(1.0, 1.0, 1.0))
+			sky_mat.set_shader_parameter("cloud_shade", Color(0.72, 0.78, 0.88))
+			e.ambient_light_energy = 0.58
+			e.fog_light_color = Color(0.78, 0.86, 0.94)
+			e.fog_density = 0.00042
 		2: # Evening / Golden Sunset (dramatic amber Tumakuru sunset!)
 			sun_light.rotation_degrees = Vector3(-13, -64, 0)
-			sun_light.light_color = Color(1.0, 0.60, 0.30)
-			sun_light.light_energy = 2.2
-			sky_mat.sky_top_color = Color(0.18, 0.24, 0.48)
-			sky_mat.sky_horizon_color = Color(0.98, 0.52, 0.28)
-			sky_mat.ground_horizon_color = Color(0.76, 0.42, 0.26)
+			sun_light.light_color = Color(1.0, 0.58, 0.28)
+			sun_light.light_energy = 2.4
+			sky_mat.set_shader_parameter("sky_top", Color(0.18, 0.24, 0.52))
+			sky_mat.set_shader_parameter("sky_horizon", Color(0.98, 0.52, 0.28))
+			sky_mat.set_shader_parameter("cloud_lit", Color(1.0, 0.72, 0.45))
+			sky_mat.set_shader_parameter("cloud_shade", Color(0.42, 0.26, 0.34))
+			sky_mat.set_shader_parameter("cloud_cov", 0.56)
 			e.ambient_light_energy = 0.42
 			e.fog_light_color = Color(0.94, 0.58, 0.36)
-			e.fog_density = 0.0020
+			e.fog_density = 0.0012
 		3: # Night (moonlit rural sky + warm village lamps)
 			sun_light.rotation_degrees = Vector3(-42, 130, 0)
 			sun_light.light_color = Color(0.45, 0.58, 0.86)
 			sun_light.light_energy = 0.42
-			sky_mat.sky_top_color = Color(0.02, 0.04, 0.10)
-			sky_mat.sky_horizon_color = Color(0.08, 0.11, 0.18)
-			sky_mat.ground_horizon_color = Color(0.05, 0.05, 0.06)
+			sky_mat.set_shader_parameter("sky_top", Color(0.02, 0.04, 0.10))
+			sky_mat.set_shader_parameter("sky_horizon", Color(0.08, 0.11, 0.18))
+			sky_mat.set_shader_parameter("cloud_lit", Color(0.16, 0.20, 0.30))
+			sky_mat.set_shader_parameter("cloud_shade", Color(0.05, 0.07, 0.12))
+			sky_mat.set_shader_parameter("cloud_cov", 0.38)
 			e.ambient_light_energy = 0.18
 			e.fog_light_color = Color(0.06, 0.08, 0.14)
-			e.fog_density = 0.0022
+			e.fog_density = 0.0016
 	if ambience_day and ambience_night:
 		ambience_day.volume_db = -80.0 if tod == 3 else -12.0
 		ambience_night.volume_db = -10.0 if tod == 3 else -80.0
@@ -280,12 +353,12 @@ func _setup_terrain_and_roads() -> void:
 	var t_inst := MeshInstance3D.new()
 	t_inst.mesh = t_mesh
 	var tm := StandardMaterial3D.new()
-	tm.albedo_texture = load("res://assets/textures/env/red_soil_albedo.png")
+	tm.albedo_texture = load("res://assets/textures/env/wet_mud_soil_albedo.png")
 	tm.normal_enabled = true
-	tm.normal_texture = load("res://assets/textures/env/red_soil_normal.png")
-	tm.normal_scale = 0.24
-	tm.roughness_texture = load("res://assets/textures/env/red_soil_roughness.png")
-	tm.roughness = 0.94
+	tm.normal_texture = load("res://assets/textures/env/wet_mud_soil_normal.png")
+	tm.normal_scale = 0.40
+	tm.roughness = 0.96
+	tm.metallic_specular = 0.18
 	t_inst.material_override = tm
 	add_child(t_inst)
 
@@ -692,6 +765,132 @@ void fragment() {
 	water.material_override = tank_water_mat
 	add_child(water)
 
+func _build_hero_farmstead() -> void:
+	# Photorealistic Karnataka rural paddy farmstead right beside Siddanahalli / Thimmanna's field!
+	# Matches the user's reference photo layout: mud-thatch hut (left), wet reflective flooded paddy
+	# yard + wooden bullock cart + mud bund ridges + conical haystack (center), peeling wooden fence
+	# + utility pole + red tractor (right), lush sunlit coconut palm backdrop + tall feathery grass!
+	var cx := -220.0
+	var cz := 46.0
+	var fy := get_height(cx, cz)
+	# 1. Wet glistening mud yard + reflective shallow flooded paddy water puddles!
+	var mud_y := MeshInstance3D.new()
+	var mpm := PlaneMesh.new(); mpm.size = Vector2(36, 30)
+	mud_y.mesh = mpm; mud_y.position = Vector3(cx, fy + 0.04, cz + 2.0)
+	var mud_mat := StandardMaterial3D.new()
+	mud_mat.albedo_texture = load("res://assets/textures/env/wet_mud_soil_albedo.png")
+	mud_mat.normal_enabled = true
+	mud_mat.normal_texture = load("res://assets/textures/env/wet_mud_soil_normal.png")
+	mud_mat.normal_scale = 0.65
+	mud_mat.roughness_texture = load("res://assets/textures/env/wet_mud_soil_roughness.png")
+	mud_mat.uv1_scale = Vector3(8, 7, 1)
+	mud_mat.albedo_color = Color(0.68, 0.56, 0.48)
+	mud_y.material_override = mud_mat; add_child(mud_y)
+
+	# Animated sky-mirroring puddle & flooded paddy water shader (works fast on Desktop & WebGL2!)
+	var psh := Shader.new()
+	psh.code = """
+shader_type spatial;
+render_mode specular_schlick_ggx, cull_back, blend_mix;
+void fragment() {
+	float w1 = sin(UV.x * 42.0 + TIME * 1.1) * cos(UV.y * 36.0 + TIME * 0.85);
+	float w2 = sin(UV.x * 78.0 - TIME * 1.4 + UV.y * 54.0);
+	NORMAL = normalize(vec3(w1 * 0.045, 1.0, w2 * 0.045));
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	vec3 sky_r = mix(vec3(0.42, 0.60, 0.80), vec3(0.16, 0.38, 0.70), clamp(NORMAL.y * 0.75, 0.0, 1.0));
+	vec3 mud_b = vec3(0.16, 0.11, 0.08);
+	ALBEDO = mix(mud_b, sky_r, clamp(0.40 + fres * 0.54, 0.0, 0.92));
+	ROUGHNESS = 0.06;
+	METALLIC = 0.12;
+	SPECULAR = 0.78;
+	ALPHA = 0.84;
+}
+"""
+	var p_mat := ShaderMaterial.new(); p_mat.shader = psh
+	for pud in [
+		[Vector3(cx - 2.2, fy + 0.075, cz - 1.5), Vector2(8.8, 7.2)],   # center puddle under bullock cart!
+		[Vector3(cx + 3.2, fy + 0.072, cz + 2.8), Vector2(10.5, 8.2)],  # flooded paddy cell behind cart!
+		[Vector3(cx - 4.8, fy + 0.072, cz + 6.5), Vector2(12.0, 7.6)],  # second paddy cell toward palms!
+	]:
+		var wi := MeshInstance3D.new(); var wp := PlaneMesh.new(); wp.size = pud[1]
+		wi.mesh = wp; wi.position = pud[0]; wi.material_override = p_mat; add_child(wi)
+
+	# 2. Raised Dark Red-Brown Mud Bund Ridges (ಬದು) framing paddy cells!
+	var bund_mat := StandardMaterial3D.new()
+	bund_mat.albedo_color = Color(0.34, 0.20, 0.13); bund_mat.roughness = 0.88
+	bund_mat.albedo_texture = load("res://assets/textures/env/wet_mud_soil_albedo.png")
+	bund_mat.normal_enabled = true; bund_mat.normal_texture = load("res://assets/textures/env/wet_mud_soil_normal.png")
+	for bspec in [
+		[Vector3(cx + 1.8, fy + 0.16, cz - 0.8), Vector3(18.0, 0.28, 0.95), 0.0],
+		[Vector3(cx + 2.8, fy + 0.16, cz + 4.2), Vector3(1.05, 0.28, 13.5), 14.0],
+		[Vector3(cx - 2.6, fy + 0.16, cz + 4.8), Vector3(1.05, 0.28, 13.0), -8.0],
+		[Vector3(cx, fy + 0.16, cz + 11.2), Vector3(30.0, 0.28, 1.1), 0.0],
+	]:
+		var bm := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = bspec[1]
+		bm.mesh = bx; bm.position = bspec[0]; bm.rotation_degrees.y = bspec[2]
+		bm.material_override = bund_mat; add_child(bm)
+
+	# 3. Hero Rural Farm Props: Thatch Mud Hut (left), Wooden Bullock Cart (center), Haystack (right-mid), Peeling Fence (fg right)!
+	_place_building("res://assets/buildings/hut_thatch_mud.glb", cx - 9.2, cz - 0.5, 18.0, true, Vector3(5.6, 3.6, 4.6))
+	_place_building("res://assets/environments/bullock_cart_wooden.glb", cx - 1.2, cz - 0.6, 128.0, true, Vector3(1.9, 1.5, 3.6))
+	_place_building("res://assets/environments/haystack_mound.glb", cx + 4.8, cz + 2.4, 24.0, true, Vector3(2.8, 3.0, 2.8))
+	_place_building("res://assets/environments/wooden_fence_post.glb", cx + 5.8, cz - 7.8, 196.0, true, Vector3(2.6, 2.4, 0.8))
+
+	# Distant sunlit village compound wall + blue rural tarp shed right behind paddy fields (adds photographic depth!)
+	var w_mat := StandardMaterial3D.new(); w_mat.albedo_color = Color(0.90, 0.80, 0.62); w_mat.roughness = 0.88
+	var cw := MeshInstance3D.new(); var cbx := BoxMesh.new(); cbx.size = Vector3(12.0, 2.0, 0.45)
+	cw.mesh = cbx; cw.position = Vector3(cx - 8.5, fy + 1.0, cz + 22.0); cw.material_override = w_mat; add_child(cw)
+	var tarp_m := StandardMaterial3D.new(); tarp_m.albedo_color = Color(0.08, 0.46, 0.72); tarp_m.roughness = 0.55
+	var tp := MeshInstance3D.new(); var tbx := BoxMesh.new(); tbx.size = Vector3(4.8, 2.6, 4.2)
+	tp.mesh = tbx; tp.position = Vector3(cx + 12.5, fy + 1.3, cz + 23.0); tp.material_override = tarp_m; add_child(tp)
+
+	# 4. Dense Lush Sunlit Paddy Grass Clumps filling the entire flooded field behind the hut/cart!
+	var rng := RandomNumberGenerator.new(); rng.seed = 202612
+	var paddy_xf: Array[Transform3D] = []
+	for i in range(1800):
+		var px := cx + rng.randf_range(-24.0, 26.0)
+		var pz := cz + rng.randf_range(3.5, 21.5)
+		if px > cx + 2.8 and px < cx + 7.2 and pz < cz + 5.5: continue # clear haystack!
+		var sc := rng.randf_range(0.75, 1.38)
+		paddy_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.25), sc)), Vector3(px, get_height(px, pz) + 0.02, pz)))
+	_spawn_multimesh_glb("res://assets/environments/paddy_lush_clump.glb", paddy_xf, 0.34, Color(1.06, 1.10, 0.88), false)
+
+	# 5. Tall Feathery Meadow Grass + Broadleaf Weeds in foreground verges around hut, cart & fence!
+	var fg_grass_xf: Array[Transform3D] = []
+	var fg_weed_xf: Array[Transform3D] = []
+	for i in range(420):
+		var gx := cx + rng.randf_range(-16.0, 14.0)
+		var gz := cz + rng.randf_range(-12.5, 4.5)
+		if gx > cx - 6.6 and gx < cx + 3.4 and gz > cz - 5.2 and gz < cz + 2.8: continue # keep center wet puddle & bullock cart clear!
+		if absf(gx - (cx - 9.2)) < 3.4 and absf(gz - (cz - 0.5)) < 2.9: continue # keep hut clear
+		var sc := rng.randf_range(0.72, 1.45)
+		fg_grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(gx, get_height(gx, gz), gz)))
+	for i in range(70):
+		var wx := cx + rng.randf_range(-12.0, 10.0)
+		var wz := cz + rng.randf_range(-11.0, 1.0)
+		if wx > cx - 6.2 and wx < cx + 3.0 and wz > cz - 4.8 and wz < cz + 2.4: continue # keep puddle clear!
+		var sc := rng.randf_range(0.8, 1.5)
+		fg_weed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(wx, get_height(wx, wz), wz)))
+	_spawn_multimesh_glb("res://assets/environments/grass_tall_lush.glb", fg_grass_xf, 0.34, Color(1.02, 1.04, 0.88), false)
+	_spawn_multimesh_glb("res://assets/environments/weed_broadleaf.glb", fg_weed_xf, 0.34, Color(1.0, 1.08, 0.90), false)
+
+	# 6. Lush Wall of Sunlit Coconut Palms + Shadow-Casting Flanking Neem Trees right behind & around hut!
+	var pal_xf: Array[Transform3D] = []
+	for i in range(30):
+		var px := cx - 22.0 + i * 1.65 + rng.randf_range(-0.6, 0.6)
+		var pz := cz + 21.5 + rng.randf_range(-1.5, 6.5)
+		var sc := rng.randf_range(0.85, 1.38)
+		pal_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(px, get_height(px, pz) - 0.1, pz)))
+	_spawn_multimesh_glb("res://assets/environments/tree_coconut_lush.glb", pal_xf, 0.32, Color(1.06, 1.08, 0.90), true)
+	# Flanking shady trees right behind camera/hut so crisp dappled branch shadows sweep across mud hut & Rakesh!
+	var shade_xf: Array[Transform3D] = [
+		Transform3D(Basis(Vector3.UP, 0.8).scaled(Vector3.ONE * 1.25), Vector3(cx - 12.0, get_height(cx - 12.0, cz - 12.5) - 0.1, cz - 12.5)),
+		Transform3D(Basis(Vector3.UP, 2.2).scaled(Vector3.ONE * 1.18), Vector3(cx - 3.5,  get_height(cx - 3.5,  cz - 15.5) - 0.1, cz - 15.5)),
+		Transform3D(Basis(Vector3.UP, 1.4).scaled(Vector3.ONE * 1.22), Vector3(cx - 16.5, get_height(cx - 16.5, cz + 2.0)  - 0.1, cz + 2.0)),
+	]
+	_spawn_multimesh_glb("res://assets/environments/tree_neem_lush.glb", shade_xf, 0.34, Color(1.0, 1.02, 0.92), true)
+	print("HERO FARMSTEAD READY: paddy=1800 fg_grass=420 weeds=70 palms=30")
+
 func _build_power_line() -> void:
 	# Classic Karnataka concrete BESCOM poles, sagging overhead cables & emissive LED street lamps!
 	var prev_top := Vector3.ZERO
@@ -751,8 +950,8 @@ func _is_clear_for_tree(x: float, z: float, min_road_d := 5.5) -> bool:
 	# Player spawn, bike & sightline
 	if x > -326.0 and x < -305.0 and z > 6.0 and z < 26.0:
 		return false
-	# Thimmanna's ragi stalks
-	if x > -261.0 and x < -200.0 and z > 32.0 and z < 66.0:
+	# Hero rural paddy farmstead diorama & Thimmanna's ragi stalks
+	if x > -246.0 and x < -194.0 and z > 32.0 and z < 74.0:
 		return false
 	# Building exclusion boxes (Rakesh House, houses, kirana shops, temples, bus stops, arches, aralikatte)
 	var excl := [
@@ -908,6 +1107,17 @@ func _populate_fields_and_vegetation() -> void:
 		r.scale = Vector3(sc, sc * rng.randf_range(0.7, 1.3), sc)
 		add_child(r)
 
+	# MultiMesh tall lush meadow grass framing BOTH road verges for natural green ground cover!
+	var tg_xf: Array[Transform3D] = []
+	for i in range(950):
+		var gx := rng.randf_range(-420, 440)
+		var gz := road_center_z(gx) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(4.4, 14.0)
+		if absf(gx - 332.0) < 6.0: continue
+		if gx > -246.0 and gx < -194.0 and gz > 32.0 and gz < 74.0: continue
+		var sc := rng.randf_range(0.68, 1.38)
+		tg_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(gx, get_height(gx, gz), gz)))
+	_spawn_multimesh_glb("res://assets/environments/grass_tall_lush.glb", tg_xf, 0.34, Color(0.98, 1.02, 0.86), false)
+
 	# MultiMesh grass tufts for crisp organic Deccan ground cover (single draw call — super fast!)
 	var g_ps := _load_glb("res://assets/environments/grass_tuft.glb")
 	if g_ps:
@@ -969,6 +1179,8 @@ func _populate_fields_and_vegetation() -> void:
 		for col in range(40):
 			var cx := -258.0 + col * 1.4 + rng.randf_range(-0.15, 0.15)
 			var cz := 34.0 + row * 1.7 + rng.randf_range(-0.12, 0.12)
+			if cx > -244.0 and cx < -196.0 and cz > 32.0 and cz < 70.0:
+				cx = -272.0 + (col % 16) * 1.5
 			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, rng.randf_range(0.82, 1.22), 1.0))
 			cr_mm.set_instance_transform(ci, Transform3D(b, Vector3(cx, get_height(cx, cz) + 0.45, cz)))
 			ci += 1
@@ -1009,8 +1221,8 @@ func _spawn_vehicles_and_birds() -> void:
 
 	# Parked Karnataka Green-Yellow Auto-Rickshaw near Puravara junction
 	_place_building("res://assets/vehicles/auto_rickshaw.glb", 324, -18, 165, true, Vector3(1.4, 1.7, 2.4))
-	# Rural Red Tractor parked by Thimmanna's agricultural field
-	_place_building("res://assets/vehicles/tractor_rural.glb", -218, 38, 35, true, Vector3(2.1, 2.2, 3.2))
+	# Rural Red Tractor parked right beside the peeling wooden fence at the hero farmstead!
+	_place_building("res://assets/vehicles/tractor_rural.glb", -210.5, 41.5, 118, true, Vector3(2.1, 2.2, 3.2))
 
 	# Flying village birds circling sky
 	var bm := BoxMesh.new(); bm.size = Vector3(0.9, 0.06, 0.25)

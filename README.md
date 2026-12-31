@@ -3,7 +3,7 @@
 **Rakesh – Journey Through Our Village**  
 A realistic third-person 3D open-world adventure game in **100% Kannada**, inspired by the real villages of **Siddanahalli (ಸಿದ್ದನಹಳ್ಳಿ)** and **Puravara (ಪುರವರ)** in Madhugiri Taluk, Tumakuru District, Karnataka, India.
 
-> **Version:** `v0.5.0 – Raki Story Video, Puravara Mini-City & Slim Android UI`  
+> **Version:** `v0.6.0 – Photorealistic Paddy Farmstead, Cumulus Sky & Wet Earth`  
 > **Engine:** Godot 4.8-stable (Desktop: **Forward+ Vulkan** · Laptop & Android Browser: **Compatibility WebGL 2.0 + PWA**)  
 > **3D Pipeline:** Blender 5.3.1 (glTF 2.0 / PBR)
 
@@ -14,27 +14,36 @@ A realistic third-person 3D open-world adventure game in **100% Kannada**, inspi
 - **Play in Browser (Laptop, PC & Android Phones):** [https://ashokkumarkl143-kl.github.io/Rakesh-Game/](https://ashokkumarkl143-kl.github.io/Rakesh-Game/)  
   - **On Android Chrome:** Rotate phone to **Landscape** for best view — multi-touch Kannada controls (`Joystick`, camera drag look, `ಬಳಕೆ`/`ಇಳಿಯಿರಿ`, `ಜಿಗಿತ`/`ಬ್ರೇಕ್`, `ಓಟ`, `ನಕ್ಷೆ`, `ನಿಲ್ಲಿಸಿ`) activate automatically. Tap **⋮ → Add to Home screen** to launch it fullscreen like an app!
   - **On Laptop / Desktop:** Use `WASD` + mouse look (click screen once to capture cursor), or toggle on-screen touch controls inside Pause (`ESC`).
-- **Download Windows 64-bit / Web Package (`v0.5.0`):** [GitHub Releases (`v0.5.0`)](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.5.0)
+- **Download Windows 64-bit / Web Package (`v0.6.0`):** [GitHub Releases (`v0.6.0`)](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.6.0)
 
 ---
 
-## 📸 Screenshots (`v0.5.0`)
+## 📸 Screenshots (`v0.6.0`)
 
-| Expanded Puravara Mini-City Overview | Puravara Town Boulevard & Slim HUD |
+| Photorealistic Paddy Farmstead (Reference-Inspired) | Mud Hut, Puddles, Bullock Cart & Coconut Palms |
 |---|---|
-| ![Puravara Mini-City Overview](documentation/screenshots/19_puravara_city_overview.png) | ![Puravara Town Boulevard](documentation/screenshots/20_puravara_city_street.png) |
+| ![Hero Paddy Farmstead](documentation/screenshots/23_hero_paddy_farmstead.png) | ![Farmstead Cumulus Sky](documentation/screenshots/24_farmstead_cumulus_sky.png) |
+
+| Wet Tumakuru Soil, Lush Grass & Cumulus Sky | Expanded Puravara Mini-City Overview |
+|---|---|
+| ![Lush Road New Sky](documentation/screenshots/25_lush_road_new_sky.png) | ![Puravara Mini-City Overview](documentation/screenshots/19_puravara_city_overview.png) |
 
 | New `ರಾಕಿ ಕಥೆ (Raki Story)` Inside 3D TV | Slim TV Menu & Compact Android Controls |
 |---|---|
 | ![Raki Story Inside TV](documentation/screenshots/21_raki_story_inside_tv.png) | ![Slim TV Menu & Touch HUD](documentation/screenshots/22_tv_menu_slim_mobile.png) |
 
-| Lush Tree-Lined Siddanahalli Avenue | Riding Motorcycle Through Shaded Canopy |
-|---|---|
-| ![Siddanahalli Tree Avenue](documentation/screenshots/15_road_full_of_trees_avenue.png) | ![Bike Ride Tree Avenue](documentation/screenshots/17_bike_ride_tree_avenue.png) |
-
 ---
 
-## ✨ What's New in `v0.5.0`
+## ✨ What's New in `v0.6.0`
+
+- **Reference-Inspired Realistic Rural Paddy Farmstead (Siddanahalli):**
+  - Built 7 new Blender 5.3.1 assets with custom procedural PBR albedo/normal/roughness maps: **`hut_thatch_mud.glb`**, **`bullock_cart_wooden.glb`** (`ಎತ್ತಿನ ಗಾಡಿ`), **`haystack_mound.glb`** (`ಹುಲ್ಲಿನ ಬಣವೆ`), **`wooden_fence_post.glb`**, **`grass_tall_lush.glb`**, **`paddy_lush_clump.glb`**, and **`weed_broadleaf.glb`**.
+  - Flooded paddy yard framed by raised mud bunds (`ಬದು`), sky-reflecting shallow water puddles (animated Fresnel shader), `1,800` dense emerald paddy clumps, `420` tall feathery meadow grass clumps, `70` broadleaf weeds, `30` sunlit coconut palms, red rural tractor, sunlit compound wall, and blue rural tarp shed!
+- **Cumulus Cloud Sky Shader & Golden-Blue Morning Lighting:**
+  - Replaced the flat hazy peach sky with a custom drifting **cerulean blue sky + puffy sunlit cumulus clouds** shader working seamlessly on Desktop Vulkan & WebGL 2.0 Android.
+  - Added deeper wet red-brown Tumakuru soil (`wet_mud_soil_*`), matte macro terrain, drastically reduced fog haze, sharper morning dappled canopy shadows, and `950` extra lush tall grass tufts lining both road verges!
+
+## ✨ Prior `v0.5.0` Highlights (Included)
 
 - **Replaced Horror Story with `ರಾಕಿ ಕಥೆ (Raki Story)`:** Deleted the old Horror Story video from both Desktop and Web/Android and added **`raki story.mp4`**, playing strictly inside the 3D 55" Smart TV screen inside **`ರಾಕೇಶ್ ಮನೆ`** (zero popup window on Desktop, Web & Android!).
 - **Expanded Puravara (`ಪುರವರ`) into a Bustling Mini-City:** Built 4 realistic multi-story Karnataka town buildings in Blender 5.3.1 (`city_shop_2floor.glb`, `city_apartment_3floor.glb`, `city_complex_4floor.glb`, `city_school_hall.glb`) and expanded Puravara to **35+ buildings** along terrain-hugging cross streets, with Kannada town signage (`ಪುರವರ ಬ್ಯಾಂಕ್`, `ಹೋಟೆಲ್ ಸಾಗರ್`, `ಮಾರುಕಟ್ಟೆ ಸಂಕೀರ್ಣ`, `ವಸ್ತ್ರಾಲಯ`, `ವೈದ್ಯಕೀಯ ಮಳಿಗೆ`, `ಪುರವರ ಶಾಲೆ`), extra town LED street lamps, and parked auto-rickshaws.
@@ -127,7 +136,7 @@ Rakesh returns home to **ಸಿದ್ದನಹಳ್ಳಿ** and discovers that 
 - On Android Chrome, tap **⋮ → Add to Home screen** for fullscreen landscape app mode.
 
 ### Option 2: Windows 64-bit Desktop (Highest Visual Quality — Forward+ Vulkan)
-1. Download `Rakesh_Nammurina_Payana_v0.5.0_Windows_x64.zip` from [Releases](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.5.0).
+1. Download `Rakesh_Nammurina_Payana_v0.6.0_Windows_x64.zip` from [Releases](https://github.com/ashokkumarkl143-kl/Rakesh-Game/releases/tag/v0.6.0).
 2. Extract the entire ZIP folder (keep `.exe` and `.pck` together).
 3. Run `Rakesh_Nammurina_Payana.exe`.
 
